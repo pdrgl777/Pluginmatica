@@ -1,0 +1,48 @@
+# Pluginmatica — configuração
+# Coloque arquivos .schem (WorldEdit / Sponge v2 e v3) na pasta plugins/Pluginmatica/schematics.
+# Eles são recarregados sozinhos quando o arquivo muda. Também dá pra usar /sch reload.
+
+limits:
+  # Máximo de blocos (sem contar ar) que uma schematic pode ter pra ser colocada.
+  max-blocks: 20000
+  # Volume máximo (largura x altura x comprimento) pra um arquivo ser carregado.
+  max-volume: 2000000
+  # Quantas schematics podem estar colocadas ao mesmo tempo no servidor todo.
+  max-global-sessions: 30
+  # Tempo mínimo entre duas colagens do mesmo jogador (inclui girar/espelhar uma já colocada).
+  cooldown-seconds: 3
+  # Quantos blocos são colocados por tick (20 ticks = 1 segundo).
+  blocks-per-tick: 1500
+  # Distância mínima (em blocos) entre a schematic e OUTROS jogadores na hora de colar.
+  min-player-distance: 6
+  # Alcance do "/sch place aqui" (bloco que você está olhando).
+  place-here-range: 20
+
+# Depois que o dono sai do servidor, quanto tempo até a schematic ser removida.
+# Se ele voltar antes, nada acontece.
+expire-after-quit-minutes: 15
+
+# Blocos que NUNCA são colocados (viram espaço vazio na schematic).
+# Blocos com inventário (baús etc.) sempre entram vazios, e água/lava em blocos "waterlogged" é removida.
+blacklist:
+  - COMMAND_BLOCK
+  - CHAIN_COMMAND_BLOCK
+  - REPEATING_COMMAND_BLOCK
+  - STRUCTURE_BLOCK
+  - JIGSAW
+  - SPAWNER
+  - TRIAL_SPAWNER
+  - VAULT
+  - BARRIER
+  - BEDROCK
+  - END_PORTAL
+  - END_PORTAL_FRAME
+  - END_GATEWAY
+  - NETHER_PORTAL
+  - TNT
+  - FIRE
+  - SOUL_FIRE
+  - WATER
+  - LAVA
+  - DRAGON_EGG
+  - LIGHT

@@ -1,0 +1,23 @@
+name: Pluginmatica
+version: '${version}'
+main: io.github.pdrgl777.pluginmatica.PluginmaticaPlugin
+api-version: '26.3'
+description: Coloca schematics como blocos temporários e protegidos, com undo e recuperação após crash.
+softdepend: [floodgate]
+
+commands:
+  sch:
+    description: Comandos do Pluginmatica
+    usage: /sch help
+    aliases: [pluginmatica, pm]
+
+permissions:
+  pluginmatica.use:
+    description: Usar as schematics (list, select, place, rotate, mirror, undo, info)
+    default: true
+  pluginmatica.admin:
+    description: Recarregar, zonas proibidas e restoreall
+    default: op
+  pluginmatica.bypass:
+    description: Ignora cooldown, limite global e zonas proibidas
+    default: op
