@@ -117,11 +117,12 @@ public final class SessionManager {
 
         World world = anchor.getWorld();
         int w = s.width(), h = s.height(), l = s.length();
-        int tw = t.width(w, l), tl = t.length(w, l);
-        int baseX = anchor.getX() - tw / 2;
+        int ax = anchor.getX(), az = anchor.getZ();
+        int[] bounds = t.bounds(w, l);
+        int baseX = ax + bounds[0];
         int baseY = anchor.getY();
-        int baseZ = anchor.getZ() - tl / 2;
-        int maxX = baseX + tw - 1, maxY = baseY + h - 1, maxZ = baseZ + tl - 1;
+        int baseZ = az + bounds[1];
+        int maxX = ax + bounds[2], maxY = baseY + h - 1, maxZ = az + bounds[3];
 
         if (baseY < world.getMinHeight() || maxY >= world.getMaxHeight()) {
             return PasteResult.fail("A schematic não cabe na altura do mundo aqui.");
@@ -157,9 +158,9 @@ public final class SessionManager {
                 for (int x = 0; x < w; x++) {
                     BlockData target = palette[cells[x + z * w + y * w * l]];
                     if (target == null) continue;
-                    int wx = baseX + t.tx(x, z, w, l);
+                    int wx = ax + t.tx(x, z);
                     int wy = baseY + y;
-                    int wz = baseZ + t.tz(x, z, w, l);
+                    int wz = az + t.tz(x, z);
                     long key = BlockKey.of(wx, wy, wz);
                     if (worldIndex != null) {
                         PasteSession other = worldIndex.get(key);
@@ -196,6 +197,10 @@ public final class SessionManager {
         BoundingBox area = new BoundingBox(baseX, baseY, baseZ, maxX + 1, maxY + 1, maxZ + 1);
         for (Entity e : world.getNearbyEntities(area, SessionManager::isBlockingEntity)) {
             if (touches(e.getBoundingBox(), keySet)) {
+                if (e.equals(owner)) {
+                    return PasteResult.fail("Você está parado onde a schematic vai ficar. Saia da área "
+                            + "(ela cresce a partir do bloco clicado) ou gire com <yellow>/sch rotate</yellow>.");
+                }
                 return PasteResult.fail("Tem <yellow>" + Msg.esc(e.getName()) + "</yellow> no caminho da schematic.");
             }
         }

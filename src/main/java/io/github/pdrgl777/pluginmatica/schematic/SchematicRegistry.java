@@ -33,7 +33,7 @@ import org.bukkit.scheduler.BukkitTask;
  * O mapa só é alterado na main thread; leitura de disco acontece em thread assíncrona.
  */
 public final class SchematicRegistry {
-    private static final String EXT = ".schem";
+    private static final String[] EXTS = {".schem", ".litematic"};
     private static final long DEBOUNCE_MS = 1500;
 
     private final PluginmaticaPlugin plugin;
@@ -62,13 +62,22 @@ public final class SchematicRegistry {
     }
 
     public static String keyOf(Path file) {
-        String n = file.getFileName().toString();
-        n = n.substring(0, n.length() - EXT.length()).toLowerCase(Locale.ROOT);
+        String n = file.getFileName().toString().toLowerCase(Locale.ROOT);
+        for (String ext : EXTS) {
+            if (n.endsWith(ext)) {
+                n = n.substring(0, n.length() - ext.length());
+                break;
+            }
+        }
         return n.replaceAll("[^a-z0-9_-]", "_");
     }
 
     private static boolean isSchem(Path p) {
-        return p.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(EXT);
+        String n = p.getFileName().toString().toLowerCase(Locale.ROOT);
+        for (String ext : EXTS) {
+            if (n.endsWith(ext)) return true;
+        }
+        return false;
     }
 
     /** Recarrega a pasta inteira. O callback roda na main thread com quantas foram carregadas. */
@@ -89,7 +98,7 @@ public final class SchematicRegistry {
             Map<String, RawSchematic> raws = new HashMap<>();
             for (Path f : files) {
                 try {
-                    raws.put(keyOf(f), RawSchematic.read(f, maxVolume));
+                    raws.put(keyOf(f), RawSchematic.load(f, maxVolume));
                 } catch (IOException | RuntimeException e) {
                     plugin.getLogger().warning("Schematic " + f.getFileName() + " ignorada: " + e.getMessage());
                 }
@@ -168,7 +177,7 @@ public final class SchematicRegistry {
                 continue;
             }
             try {
-                RawSchematic raw = RawSchematic.read(path, plugin.cfg().maxVolume());
+                RawSchematic raw = RawSchematic.load(path, plugin.cfg().maxVolume());
                 Bukkit.getScheduler().runTask(plugin, () -> put(name, raw, true));
             } catch (IOException | RuntimeException e) {
                 plugin.getLogger().warning("Schematic " + file + " ignorada: " + e.getMessage());

@@ -1,5 +1,6 @@
 package io.github.pdrgl777.pluginmatica;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -23,33 +24,43 @@ class GeometryTest {
     }
 
     @Test
-    void everyTransformIsABijectionInsideTheNewFootprint() {
-        int w = 5, l = 3;
+    void cornerAlwaysStaysOnTheClickedBlock() {
         for (int rot = 0; rot < 4; rot++) {
             for (boolean mirror : new boolean[] {false, true}) {
                 Transform t = new Transform(rot, mirror);
-                int tw = t.width(w, l), tl = t.length(w, l);
-                Set<Integer> seen = new HashSet<>();
-                for (int x = 0; x < w; x++) {
-                    for (int z = 0; z < l; z++) {
-                        int tx = t.tx(x, z, w, l), tz = t.tz(x, z, w, l);
-                        assertTrue(tx >= 0 && tx < tw && tz >= 0 && tz < tl, "fora da área: " + t);
-                        assertTrue(seen.add(tx + tz * tw), "posição repetida: " + t);
-                    }
-                }
-                assertEquals(w * l, seen.size());
+                assertEquals(0, t.tx(0, 0), t.toString());
+                assertEquals(0, t.tz(0, 0), t.toString());
             }
         }
     }
 
     @Test
-    void clockwiseTurnsNorthIntoEast() {
-        // Um bloco na borda norte (z = 0) tem que ir pra borda leste (x máximo) depois de girar 90° horário.
-        Transform cw = new Transform(1, false);
-        int w = 4, l = 6;
-        for (int x = 0; x < w; x++) {
-            assertEquals(cw.width(w, l) - 1, cw.tx(x, 0, w, l));
+    void everyTransformIsABijectionInsideItsBounds() {
+        int w = 5, l = 3;
+        for (int rot = 0; rot < 4; rot++) {
+            for (boolean mirror : new boolean[] {false, true}) {
+                Transform t = new Transform(rot, mirror);
+                int[] b = t.bounds(w, l);
+                Set<Long> seen = new HashSet<>();
+                for (int x = 0; x < w; x++) {
+                    for (int z = 0; z < l; z++) {
+                        int tx = t.tx(x, z), tz = t.tz(x, z);
+                        assertTrue(tx >= b[0] && tx <= b[2] && tz >= b[1] && tz <= b[3], "fora da área: " + t);
+                        assertTrue(seen.add(BlockKey.of(tx, 0, tz)), "posição repetida: " + t);
+                    }
+                }
+                assertEquals(w * l, (b[2] - b[0] + 1) * (b[3] - b[1] + 1), "área errada: " + t);
+            }
         }
+    }
+
+    @Test
+    void clockwiseTurnsSouthIntoWest() {
+        // Um passo pro sul (+z), girado 90° no sentido horário (visto de cima), vira um passo pro oeste (-x).
+        Transform cw = new Transform(1, false);
+        assertEquals(-1, cw.tx(0, 1));
+        assertEquals(0, cw.tz(0, 1));
+        assertArrayEquals(new int[] {-2, 0, 0, 3}, cw.bounds(4, 3));
     }
 
     @Test

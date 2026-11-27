@@ -1,12 +1,12 @@
 # Pluginmatica
 
-Plugin para **Paper 26.3** que coloca schematics (`.schem`) no mundo como **blocos reais, temporários e protegidos**, com *undo* e recuperação automática se o servidor cair. Funciona para Java e Bedrock (via Geyser/Floodgate), porque são blocos normais.
+Plugin para **Paper 26.3** que coloca schematics (`.litematic` e `.schem`) no mundo como **blocos reais, temporários e protegidos**, com *undo* e recuperação automática se o servidor cair. Funciona para Java e Bedrock (via Geyser/Floodgate), porque são blocos normais.
 
 ## Como funciona
 
-1. Coloque arquivos `.schem` (WorldEdit/FAWE, formato Sponge v2 ou v3) em `plugins/Pluginmatica/schematics/`. Eles são carregados **sozinhos** quando o arquivo aparece ou muda, sem reiniciar.
+1. Coloque arquivos `.litematic` (Litematica) ou `.schem` (WorldEdit/FAWE, Sponge v2/v3) em `plugins/Pluginmatica/schematics/`. Eles são carregados **sozinhos** quando o arquivo aparece ou muda, sem reiniciar.
 2. O jogador escolhe com `/sch select <nome>`, pega o item com `/sch place` e clica num bloco.
-3. A schematic aparece com o centro da base em cima do bloco clicado.
+3. A schematic aparece com o **canto** no bloco ao lado da face clicada (como no Litematica) e cresce a partir dele. Girar e espelhar acontecem em volta desse canto.
 4. `/sch undo` remove e devolve tudo como era.
 
 ### Segurança
@@ -18,7 +18,7 @@ Plugin para **Paper 26.3** que coloca schematics (`.schem`) no mundo como **bloc
 - **Dono saiu:** depois de 15 min (configurável) offline, a schematic é removida. Se ele voltar antes, nada acontece.
 - **Proteção:** ninguém quebra, explode, queima, empurra com pistão, pega com balde, abre baú, faz crescer ou altera os blocos. Só portas, alçapões e portões abrem e fecham.
 - **Sem itens:** blocos com inventário entram vazios; nada dropa. Command blocks, spawners, TNT, portais, água, lava etc. nunca são colocados (`blacklist` na config).
-- **Sem física:** nada cai, escorre ou quebra ao colar ou restaurar.
+- **Sem física:** nada cai, escorre ou quebra ao colar ou restaurar, e o terreno embaixo não muda (grama não vira terra, plantação não seca).
 - **Não cola:** em cima de entidades (animais, jogadores, armor stands, item frames, carrinhos), perto de outros jogadores, por cima de outra schematic, ou dentro de zonas proibidas.
 - **Log:** toda colagem e remoção vai para `plugins/Pluginmatica/log.txt`.
 

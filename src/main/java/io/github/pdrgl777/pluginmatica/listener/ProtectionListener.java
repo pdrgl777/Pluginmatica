@@ -226,7 +226,9 @@ public final class ProtectionListener implements Listener {
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onFade(BlockFadeEvent e) {
-        if (prot(e.getBlock())) e.setCancelled(true);
+        // Também protege o bloco de BAIXO: grama/micélio/podzol/nylium coberto vira terra/netherrack,
+        // e plantação/caminho coberto vira terra. O terreno tem que ficar exatamente como era.
+        if (prot(e.getBlock()) || prot(e.getBlock().getRelative(BlockFace.UP))) e.setCancelled(true);
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)

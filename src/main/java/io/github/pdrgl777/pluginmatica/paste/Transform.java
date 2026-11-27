@@ -27,32 +27,40 @@ public record Transform(int rotation, boolean mirror) {
         return rotation * 90;
     }
 
-    public int width(int w, int l) {
-        return rotation % 2 == 0 ? w : l;
-    }
+    // Igual ao Litematica: o canto (0,0) da schematic fica sempre no bloco clicado e ela gira em volta dele.
 
-    public int length(int w, int l) {
-        return rotation % 2 == 0 ? l : w;
-    }
-
-    public int tx(int x, int z, int w, int l) {
-        int mx = mirror ? w - 1 - x : x;
+    public int tx(int x, int z) {
+        int mx = mirror ? -x : x;
         return switch (rotation) {
-            case 1 -> l - 1 - z;
-            case 2 -> w - 1 - mx;
+            case 1 -> -z;
+            case 2 -> -mx;
             case 3 -> z;
             default -> mx;
         };
     }
 
-    public int tz(int x, int z, int w, int l) {
-        int mx = mirror ? w - 1 - x : x;
+    public int tz(int x, int z) {
+        int mx = mirror ? -x : x;
         return switch (rotation) {
             case 1 -> mx;
-            case 2 -> l - 1 - z;
-            case 3 -> w - 1 - mx;
+            case 2 -> -z;
+            case 3 -> -mx;
             default -> z;
         };
+    }
+
+    /** {minX, minZ, maxX, maxZ} da área ocupada, relativo ao bloco clicado. */
+    public int[] bounds(int w, int l) {
+        int minX = Integer.MAX_VALUE, minZ = Integer.MAX_VALUE, maxX = Integer.MIN_VALUE, maxZ = Integer.MIN_VALUE;
+        for (int x : new int[] {0, w - 1}) {
+            for (int z : new int[] {0, l - 1}) {
+                minX = Math.min(minX, tx(x, z));
+                maxX = Math.max(maxX, tx(x, z));
+                minZ = Math.min(minZ, tz(x, z));
+                maxZ = Math.max(maxZ, tz(x, z));
+            }
+        }
+        return new int[] {minX, minZ, maxX, maxZ};
     }
 
     public BlockData[] apply(BlockData[] palette) {

@@ -10,7 +10,13 @@ import java.util.Map;
  */
 record RawSchematic(int width, int height, int length, String[] palette, int[] blocks) {
 
-    static RawSchematic read(Path file, long maxVolume) throws IOException {
+    /** Escolhe o leitor pela extensão: .litematic (Litematica) ou .schem (WorldEdit/Sponge). */
+    static RawSchematic load(Path file, long maxVolume) throws IOException {
+        String name = file.getFileName().toString().toLowerCase(java.util.Locale.ROOT);
+        return name.endsWith(".litematic") ? LitematicReader.read(file, maxVolume) : readSponge(file, maxVolume);
+    }
+
+    static RawSchematic readSponge(Path file, long maxVolume) throws IOException {
         Map<String, Object> root = NbtReader.readCompressed(file);
         Map<String, Object> s = root.get("Schematic") instanceof Map<?, ?> inner ? cast(inner) : root;
 

@@ -1,5 +1,5 @@
 # Pluginmatica — configuração
-# Coloque arquivos .schem (WorldEdit / Sponge v2 e v3) na pasta plugins/Pluginmatica/schematics.
+# Coloque arquivos .litematic (Litematica) ou .schem (WorldEdit / Sponge v2 e v3) na pasta plugins/Pluginmatica/schematics.
 # Eles são recarregados sozinhos quando o arquivo muda. Também dá pra usar /sch reload.
 
 limits:
