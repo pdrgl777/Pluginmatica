@@ -47,6 +47,11 @@ build:
     radius: 12
     refresh-ticks: 20
     max-particles: 150
+    # TESTE: mostrar blocos fantasmas no Bedrock em vez de pontinhos. O Bedrock não tem entidade de
+    # exibição; só funciona se alguma extensão do Geyser traduzir block_display (ex.: GeyserDisplayEntity,
+    # que hoje documenta só item_display). Se ligar e não aparecer nada, desligue de novo.
+    ghost-blocks: false
+    max-ghost-blocks: 200
 
 # Blocos que NUNCA são colocados (viram espaço vazio na schematic).
 # Blocos com inventário (baús etc.) sempre entram vazios, e água/lava em blocos "waterlogged" é removida.

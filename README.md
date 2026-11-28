@@ -37,7 +37,8 @@ Mostra a schematic **só pra você**, sem colocar nenhum bloco, comparando com o
 A **action bar** mostra o nome do bloco que você está mirando (traduzido pelo próprio jogo) e o que precisa ali; quando não está mirando nada, mostra quantos faltam.
 
 - `/sch construir` (ou `build`): se a prévia estiver colada, ela é removida e o modo construir começa no mesmo lugar; senão, começa onde você colou por último ou no bloco que está olhando.
-- No Bedrock o raio, a quantidade e a frequência dos pontinhos são menores (`build.bedrock` na config), porque o Bedrock aguenta bem menos partículas.
+- No Bedrock o modo construir começa **por camada** (mais leve); `/sch construir completo` mostra tudo, com aviso de que pode lagar. O raio, a quantidade e a frequência dos pontinhos também são menores (`build.bedrock` na config).
+- `build.bedrock.ghost-blocks: true` (teste) manda blocos fantasmas também pro Bedrock. Só aparece se alguma extensão do Geyser traduzir `block_display`.
 - `completo` / `full` (padrão): a schematic toda, escondendo blocos que ficam por dentro.
 - `camada` / `layer`: uma camada por vez. O item **Trocar Camada** sobe (clique direito) e desce (clique esquerdo ou agachado). Se o inventário estiver cheio, use `/sch camada subir|descer|<número>`.
 - No modo construir, clicar com o item **Colocar Schematic** move as partículas pra outro lugar.

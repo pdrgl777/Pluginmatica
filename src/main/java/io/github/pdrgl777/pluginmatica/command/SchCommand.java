@@ -199,7 +199,19 @@ public final class SchCommand implements TabExecutor {
             build.stop(p, true); // /sch construir de novo = desliga
             return;
         }
-        if (mode == null) mode = building ? build.mode(p) : BuildManager.Mode.FULL;
+        boolean bedrock = BuildManager.isBedrock(p);
+        if (mode == null) {
+            if (building) {
+                mode = build.mode(p);
+            } else if (bedrock) {
+                mode = BuildManager.Mode.LAYER; // no Bedrock começa por camada, que é bem mais leve
+                plugin.lang().send(p, "build.bedrock-layer-default");
+            } else {
+                mode = BuildManager.Mode.FULL;
+            }
+        } else if (bedrock && mode == BuildManager.Mode.FULL) {
+            plugin.lang().send(p, "build.bedrock-full-warning");
+        }
         Block anchor = null;
 
         // Se a prévia (blocos colados) estiver no mundo, tira ela e constrói no mesmo lugar:

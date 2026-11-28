@@ -331,7 +331,7 @@ public final class BuildManager {
         missingMarks.sort(nearest);
         wrongMarks.sort(nearest);
 
-        if (bedrock) {
+        if (bedrock && !cfg.bedrockGhosts()) {
             int budget = cfg.bedrockMaxParticles();
             for (Mark m : wrongMarks) {
                 if (budget-- <= 0) break;
@@ -343,8 +343,10 @@ public final class BuildManager {
                 p.spawnParticle(Particle.DUST, m.x + 0.5, m.y + 0.5, m.z + 0.5, 1, 0, 0, 0, 0, BLUE);
             }
         } else {
-            syncGhosts(p, v, world, missingMarks.size() > cfg.ghostMax() ? missingMarks.subList(0, cfg.ghostMax()) : missingMarks);
-            int budget = cfg.buildMaxParticles();
+            // Java sempre; Bedrock só se a opção de teste estiver ligada (precisa de extensão no Geyser).
+            int max = bedrock ? cfg.bedrockMaxGhosts() : cfg.ghostMax();
+            syncGhosts(p, v, world, missingMarks.size() > max ? missingMarks.subList(0, max) : missingMarks);
+            int budget = bedrock ? cfg.bedrockMaxParticles() : cfg.buildMaxParticles();
             for (Mark m : wrongMarks) {
                 if (budget-- <= 0) break;
                 p.spawnParticle(Particle.DUST, m.x + 0.5, m.y + 0.5, m.z + 0.5, 2, 0.2, 0.2, 0.2, 0,
@@ -500,7 +502,7 @@ public final class BuildManager {
     // ------------------------------------------------------------ Bedrock
 
     /** Jogador do Bedrock (via Floodgate) não vê entidades de exibição; usa pontinhos coloridos. */
-    private static boolean isBedrock(Player p) {
+    public static boolean isBedrock(Player p) {
         try {
             Class<?> api = Class.forName("org.geysermc.floodgate.api.FloodgateApi");
             Object instance = api.getMethod("getInstance").invoke(null);

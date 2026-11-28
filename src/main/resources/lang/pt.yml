@@ -126,6 +126,8 @@ build:
   not-building: 'Você não está no modo construir.'
   stopped: 'Modo construir desligado.'
   schematic-gone: '<red>A schematic que você estava construindo foi removida da pasta.</red>'
+  bedrock-layer-default: '<gray>No Bedrock o modo construir começa por <yellow>camada</yellow> (bem mais leve). Pra ver tudo de uma vez: <yellow>/sch construir completo</yellow>.</gray>'
+  bedrock-full-warning: '<gold>Atenção: no Bedrock o modo completo pode lagar bastante. Se travar, volte com <yellow>/sch construir camada</yellow>.</gold>'
   preview-removed: '<gray>A prévia colada foi removida pra mostrar o que falta construir.</gray>'
   stopped-for-paste: '<gray>Modo construir desligado pra colar a schematic.</gray>'
   complete: '<green><bold>Construção completa!</bold> A schematic <yellow><name></yellow> está igual.</green>'

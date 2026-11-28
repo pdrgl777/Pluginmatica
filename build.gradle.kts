@@ -3,7 +3,7 @@ plugins {
 }
 
 group = "io.github.pdrgl777"
-version = "0.3.1"
+version = "0.3.2"
 
 repositories {
     mavenCentral()

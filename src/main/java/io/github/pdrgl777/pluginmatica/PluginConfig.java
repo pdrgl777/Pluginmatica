@@ -24,6 +24,8 @@ public record PluginConfig(
         int bedrockRadius,
         int bedrockRefreshTicks,
         int bedrockMaxParticles,
+        boolean bedrockGhosts,
+        int bedrockMaxGhosts,
         Set<Material> blacklist) {
 
     public static PluginConfig from(FileConfiguration c, Logger log) {
@@ -54,6 +56,8 @@ public record PluginConfig(
                 Math.max(4, c.getInt("build.bedrock.radius", 12)),
                 roundTo5(c.getInt("build.bedrock.refresh-ticks", 20)),
                 Math.max(10, c.getInt("build.bedrock.max-particles", 150)),
+                c.getBoolean("build.bedrock.ghost-blocks", false),
+                Math.max(10, c.getInt("build.bedrock.max-ghost-blocks", 200)),
                 blacklist);
     }
 

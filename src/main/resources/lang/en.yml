@@ -126,6 +126,8 @@ build:
   not-building: 'You are not in build mode.'
   stopped: 'Build mode off.'
   schematic-gone: '<red>The schematic you were building was removed from the folder.</red>'
+  bedrock-layer-default: '<gray>On Bedrock, build mode starts in <yellow>layer</yellow> mode (much lighter). To see everything at once: <yellow>/sch build full</yellow>.</gray>'
+  bedrock-full-warning: '<gold>Warning: on Bedrock, full mode can lag a lot. If it does, switch back with <yellow>/sch build layer</yellow>.</gold>'
   preview-removed: '<gray>The placed preview was removed so you can see what is left to build.</gray>'
   stopped-for-paste: '<gray>Build mode turned off to place the schematic.</gray>'
   complete: '<green><bold>Build complete!</bold> The schematic <yellow><name></yellow> matches.</green>'
