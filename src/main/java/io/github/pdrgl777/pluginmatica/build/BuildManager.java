@@ -77,6 +77,9 @@ public final class BuildManager {
 
     private record BedrockGhost(long id, BlockData data) {}
 
+    /** Onde o jogador parou de construir, pra /sch construir continuar. */
+    private record Resume(UUID worldId, int ax, int ay, int az, Mode mode, int layer, String schematic) {}
+
     private record Ghost(BlockDisplay display, Status status) {}
 
     private record Mark(int x, int y, int z, Status status, BlockData target, double dist) {}
@@ -94,6 +97,7 @@ public final class BuildManager {
     private final PluginmaticaPlugin plugin;
     private final NamespacedKey layerToolKey;
     private final Map<UUID, View> views = new HashMap<>();
+    private final Map<UUID, Resume> resumes = new HashMap<>();
     private BukkitTask task;
     private long ticks;
     /** null = ainda não testou se o Geyser está aí. */
@@ -116,6 +120,11 @@ public final class BuildManager {
     // ------------------------------------------------------------ começar / parar
 
     public void start(Player p, Block anchor, Mode mode) {
+        start(p, anchor, mode, -1);
+    }
+
+    /** layer &lt; 0 = mantém a camada atual. */
+    private void start(Player p, Block anchor, Mode mode, int layer) {
         Lang lang = plugin.lang();
         PlayerActions.Selection sel = plugin.actions().selection(p);
         Schematic s = plugin.registry().get(sel.schematic());
@@ -131,6 +140,7 @@ public final class BuildManager {
         View v = views.computeIfAbsent(p.getUniqueId(), k -> new View());
         if (anchor != null) setAnchor(v, anchor);
         v.mode = mode;
+        if (layer >= 0) v.layer = layer;
         v.layer = Math.max(0, Math.min(v.layer, s.height() - 1));
         v.announcedComplete = false;
         sel.setLastAnchor(Bukkit.getWorld(v.worldId).getBlockAt(v.ax, v.ay, v.az));
@@ -164,6 +174,7 @@ public final class BuildManager {
             if (notify) plugin.lang().send(p, "build.not-building");
             return;
         }
+        remember(p.getUniqueId(), v);
         clearGhosts(p.getUniqueId(), v);
         removeLayerTools(p);
         if (notify) plugin.lang().send(p, "build.stopped");
@@ -171,7 +182,35 @@ public final class BuildManager {
 
     public void forget(UUID player) {
         View v = views.remove(player);
-        if (v != null) clearGhosts(player, v);
+        if (v != null) {
+            remember(player, v);
+            clearGhosts(player, v);
+        }
+    }
+
+    private void remember(UUID player, View v) {
+        if (v.worldId == null || v.cachedFor == null) return;
+        resumes.put(player, new Resume(v.worldId, v.ax, v.ay, v.az, v.mode, v.layer, v.cachedFor.name()));
+    }
+
+    /** /sch construir continuar: volta pra mesma schematic, lugar, modo e camada de quando parou. */
+    public void resume(Player p) {
+        Lang lang = plugin.lang();
+        Resume r = resumes.get(p.getUniqueId());
+        World world = r == null ? null : Bukkit.getWorld(r.worldId());
+        if (world == null) {
+            lang.send(p, "build.resume-none");
+            return;
+        }
+        if (plugin.registry().get(r.schematic()) == null) {
+            lang.send(p, "select.missing", "name", r.schematic());
+            return;
+        }
+        plugin.actions().selection(p).setSchematic(r.schematic());
+        if (r.mode() == Mode.LAYER) {
+            lang.send(p, "build.resumed-layer", "layer", r.layer() + 1);
+        }
+        start(p, world.getBlockAt(r.ax(), r.ay(), r.az()), r.mode(), r.layer());
     }
 
     /** Ao desligar o plugin: some com todos os blocos fantasmas. */

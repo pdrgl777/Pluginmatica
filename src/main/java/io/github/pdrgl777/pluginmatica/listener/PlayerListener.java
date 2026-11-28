@@ -46,7 +46,7 @@ public final class PlayerListener implements Listener {
         if (a == Action.RIGHT_CLICK_BLOCK && e.getClickedBlock() != null) {
             Block anchor = e.getClickedBlock().getRelative(e.getBlockFace());
             if (plugin.build().isBuilding(p)) {
-                plugin.build().moveAnchor(p, anchor); // no modo construir o item só move as partículas
+                plugin.build().moveAnchor(p, anchor); // no modo construir o item só move os fantasmas
             } else {
                 plugin.actions().paste(p, anchor);
             }
@@ -59,6 +59,7 @@ public final class PlayerListener implements Listener {
     public void onQuit(PlayerQuitEvent e) {
         plugin.sessions().ownerQuit(e.getPlayer().getUniqueId());
         plugin.build().forget(e.getPlayer().getUniqueId());
+        plugin.zoneEditor().forget(e.getPlayer().getUniqueId());
     }
 
     @EventHandler

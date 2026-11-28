@@ -10,6 +10,8 @@ import io.github.pdrgl777.pluginmatica.paste.Transform;
 import io.github.pdrgl777.pluginmatica.player.PlayerActions;
 import io.github.pdrgl777.pluginmatica.schematic.SchematicRegistry;
 import io.github.pdrgl777.pluginmatica.util.ActionLog;
+import io.github.pdrgl777.pluginmatica.schematic.Downloader;
+import io.github.pdrgl777.pluginmatica.zone.ZoneEditor;
 import io.github.pdrgl777.pluginmatica.zone.ZoneManager;
 import java.io.File;
 import org.bukkit.command.PluginCommand;
@@ -24,6 +26,8 @@ public final class PluginmaticaPlugin extends JavaPlugin {
     private SessionManager sessions;
     private PlayerActions actions;
     private BuildManager build;
+    private ZoneEditor zoneEditor;
+    private Downloader downloader;
 
     @Override
     public void onEnable() {
@@ -47,6 +51,8 @@ public final class PluginmaticaPlugin extends JavaPlugin {
         registry.startWatching();
 
         actions = new PlayerActions(this);
+        zoneEditor = new ZoneEditor(this);
+        downloader = new Downloader(this);
         build = new BuildManager(this);
         build.startTask();
         getServer().getPluginManager().registerEvents(new ProtectionListener(this, sessions, lang), this);
@@ -87,4 +93,6 @@ public final class PluginmaticaPlugin extends JavaPlugin {
     public SessionManager sessions() { return sessions; }
     public PlayerActions actions() { return actions; }
     public BuildManager build() { return build; }
+    public ZoneEditor zoneEditor() { return zoneEditor; }
+    public Downloader downloader() { return downloader; }
 }

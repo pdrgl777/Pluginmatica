@@ -13,11 +13,11 @@ commands:
 
 permissions:
   pluginmatica.use:
-    description: Use schematics (list, select, place, rotate, mirror, undo, build, info) / Usar as schematics
+    description: Use schematics (list, select, load, rotate, mirror, unload, build, materials, info) / Usar as schematics
     default: true
   pluginmatica.admin:
-    description: Reload, forbidden zones and restoreall / Recarregar, zonas proibidas e restaurar tudo
+    description: Reload, download, forbidden zones and restoreall / Recarregar, baixar, zonas proibidas e restaurar tudo
     default: op
   pluginmatica.bypass:
-    description: Ignores cooldown, global limit and forbidden zones / Ignora cooldown, limite global e zonas proibidas
-    default: op
+    description: Ignores cooldown, global limit and forbidden zones (not given to OPs automatically) / Ignora cooldown, limite global e zonas proibidas (OP não ganha automaticamente)
+    default: false

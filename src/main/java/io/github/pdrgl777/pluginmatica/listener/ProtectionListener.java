@@ -257,19 +257,31 @@ public final class ProtectionListener implements Listener {
         if (prot(e.getBlock()) || prot(e.getBlock().getRelative(BlockFace.UP))) e.setCancelled(true);
     }
 
+    // Nada pode nascer DA schematic pra fora: vinha de glow berry/chorando/retorcida, kelp, bambu, cana,
+    // cacto, abóbora/melancia, vinha comum, cogumelo, broto de ametista, neve em cima... Senão, ao
+    // descarregar, esse bloco novo (que não é da schematic) fica flutuando no mundo.
+
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onForm(BlockFormEvent e) {
-        if (prot(e.getBlock())) e.setCancelled(true);
+        Block b = e.getBlock();
+        if (prot(b) || prot(b.getRelative(BlockFace.DOWN))) e.setCancelled(true);
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onSpread(BlockSpreadEvent e) {
-        if (prot(e.getBlock())) e.setCancelled(true);
+        if (prot(e.getBlock()) || prot(e.getSource())) e.setCancelled(true);
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onGrow(BlockGrowEvent e) {
-        if (prot(e.getBlock())) e.setCancelled(true);
+        if (prot(e.getBlock()) || touchesProtected(e.getBlock())) e.setCancelled(true);
+    }
+
+    private boolean touchesProtected(Block b) {
+        for (BlockFace f : new BlockFace[] {BlockFace.UP, BlockFace.DOWN, BlockFace.NORTH, BlockFace.SOUTH, BlockFace.EAST, BlockFace.WEST}) {
+            if (prot(b.getRelative(f))) return true;
+        }
+        return false;
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)

@@ -57,8 +57,16 @@ build:
     # Sem a extensão, ou com false aqui, o Bedrock usa pontinhos azuis.
     textured-ghosts: true
     # Tamanho do bloco fantasma no Bedrock (1.0 = bloco inteiro).
-    ghost-scale: 0.5
+    ghost-scale: 0.7
     max-ghost-blocks: 200
+
+zones:
+  # Distância mínima (em blocos) entre as bordas de duas zonas proibidas.
+  min-gap: 10
+
+# /sch baixar <link>: tamanho máximo do arquivo baixado, em MB.
+download:
+  max-size-mb: 10
 
 # Blocos que NUNCA são colocados (viram espaço vazio na schematic).
 # Blocos com inventário (baús etc.) sempre entram vazios, e água/lava em blocos "waterlogged" é removida.

@@ -29,6 +29,8 @@ public record PluginConfig(
         boolean bedrockGhosts,
         int bedrockMaxGhosts,
         float bedrockGhostScale,
+        int zoneMinGap,
+        long downloadMaxBytes,
         Set<Material> blacklist) {
 
     public static PluginConfig from(FileConfiguration c, Logger log) {
@@ -63,7 +65,9 @@ public record PluginConfig(
                 Math.max(10, c.getInt("build.bedrock.max-particles", 150)),
                 c.getBoolean("build.bedrock.textured-ghosts", true),
                 Math.max(10, c.getInt("build.bedrock.max-ghost-blocks", 200)),
-                (float) Math.max(0.1, Math.min(1.0, c.getDouble("build.bedrock.ghost-scale", 0.5))),
+                (float) Math.max(0.1, Math.min(1.0, c.getDouble("build.bedrock.ghost-scale", 0.7))),
+                Math.max(0, c.getInt("zones.min-gap", 10)),
+                Math.max(1, c.getLong("download.max-size-mb", 10)) * 1024L * 1024L,
                 blacklist);
     }
 

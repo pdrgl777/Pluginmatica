@@ -5,8 +5,10 @@ import io.github.pdrgl777.pluginmatica.build.BuildManager;
 import io.github.pdrgl777.pluginmatica.command.Words.Sub;
 import io.github.pdrgl777.pluginmatica.lang.Lang;
 import io.github.pdrgl777.pluginmatica.paste.PasteSession;
+import io.github.pdrgl777.pluginmatica.player.Materials;
 import io.github.pdrgl777.pluginmatica.player.PlayerActions;
 import io.github.pdrgl777.pluginmatica.schematic.Schematic;
+import io.github.pdrgl777.pluginmatica.zone.ZoneEditor;
 import io.github.pdrgl777.pluginmatica.zone.ZoneManager;
 import java.util.ArrayList;
 import java.util.List;
@@ -53,6 +55,10 @@ public final class SchCommand implements TabExecutor {
                     plugin.registry().loadAll(n -> lang.send(sender, "reload.done", "count", n));
                 }
                 case ZONE -> zone(sender, args);
+                case DOWNLOAD -> {
+                    if (args.length < 2) lang.send(sender, "download.usage");
+                    else plugin.downloader().download(sender, args[1], args.length >= 3 ? args[2] : null);
+                }
                 case RESTOREALL -> {
                     int n = plugin.sessions().restoreAll("restoreall por " + sender.getName());
                     lang.send(sender, "restoreall.done", "count", n);
@@ -78,7 +84,7 @@ public final class SchCommand implements TabExecutor {
         switch (sub) {
             case LIST -> list(p);
             case SELECT -> select(p, args);
-            case PLACE -> {
+            case LOAD -> {
                 if (args.length >= 2 && Words.is(args[1], Words.HERE)) {
                     Block anchor = lookedAt(p);
                     if (anchor == null) lang.send(p, "place.look", "range", plugin.cfg().placeHereRange());
@@ -102,7 +108,13 @@ public final class SchCommand implements TabExecutor {
                 actions.refresh(p);
                 build.refresh(p);
             }
-            case UNDO -> actions.undo(p);
+            case UNLOAD -> actions.undo(p);
+            case MATERIALS -> {
+                PlayerActions.Selection sel = actions.selection(p);
+                Schematic s = plugin.registry().get(sel.schematic());
+                if (s == null) lang.send(p, sel.schematic() == null ? "select.first" : "select.missing", "name", String.valueOf(sel.schematic()));
+                else Materials.show(p, s, lang);
+            }
             case INFO -> info(p);
             case BUILD -> build(p, args);
             case LAYER -> layer(p, args);
@@ -136,13 +148,15 @@ public final class SchCommand implements TabExecutor {
         lang.send(p, "list.header", "count", names.size());
         String selected = plugin.actions().selection(p).schematic();
         String selectCmd = Sub.SELECT.name(lang.code(p));
+        int number = 0;
         for (String name : names) {
+            number++;
             Schematic s = plugin.registry().get(name);
             Component nameC = Component.text(name, NamedTextColor.YELLOW)
-                    .clickEvent(ClickEvent.runCommand("/sch " + selectCmd + " " + name))
+                    .clickEvent(ClickEvent.runCommand("/sch " + selectCmd + " " + number))
                     .hoverEvent(HoverEvent.showText(lang.get(p, "list.hover", "name", name)));
             lang.line(p, name.equals(selected) ? "list.entry-selected" : "list.entry",
-                    "name", nameC, "size", s.dimensions(), "blocks", s.nonAir());
+                    "number", number, "name", nameC, "size", s.dimensions(), "blocks", s.nonAir());
         }
     }
 
@@ -153,6 +167,12 @@ public final class SchCommand implements TabExecutor {
             return;
         }
         Schematic s = plugin.registry().get(args[1]);
+        if (s == null && args[1].matches("\\d{1,6}")) {
+            // Número da /sch listar (mais fácil que digitar nome grande, principalmente no Bedrock).
+            List<String> names = new ArrayList<>(plugin.registry().names());
+            int n = Integer.parseInt(args[1]);
+            if (n >= 1 && n <= names.size()) s = plugin.registry().get(names.get(n - 1));
+        }
         if (s == null) {
             lang.send(p, "select.not-found");
             return;
@@ -188,6 +208,16 @@ public final class SchCommand implements TabExecutor {
         for (int i = 1; i < args.length; i++) {
             if (Words.is(args[i], Words.OFF)) {
                 build.stop(p, true);
+                return;
+            }
+            if (Words.is(args[i], Words.RESUME)) {
+                if (build.isBuilding(p)) build.stop(p, false);
+                PasteSession preview = plugin.sessions().sessionOf(p.getUniqueId());
+                if (preview != null) {
+                    plugin.sessions().restore(preview, "construir");
+                    plugin.lang().send(p, "build.preview-removed");
+                }
+                build.resume(p);
                 return;
             }
             if (Words.is(args[i], Words.FULL)) mode = BuildManager.Mode.FULL;
@@ -284,6 +314,8 @@ public final class SchCommand implements TabExecutor {
     private void zone(CommandSender sender, String[] args) {
         Lang lang = plugin.lang();
         ZoneManager zones = plugin.zones();
+        ZoneEditor editor = plugin.zoneEditor();
+        int gap = plugin.cfg().zoneMinGap();
         if (args.length >= 2 && Words.is(args[1], Words.ADD)) {
             if (!(sender instanceof Player p) || args.length < 4) {
                 lang.send(sender, "zone.usage-add");
@@ -301,9 +333,60 @@ public final class SchCommand implements TabExecutor {
                 return;
             }
             String name = ZoneManager.normalize(args[2]);
+            if (zones.get(name) != null) {
+                lang.send(sender, "zone.exists", "name", name);
+                return;
+            }
             Location l = p.getLocation();
-            zones.add(new ZoneManager.Zone(name, l.getWorld().getName(), l.getBlockX(), l.getBlockZ(), radius));
-            lang.send(sender, "zone.added", "name", name, "radius", radius, "x", l.getBlockX(), "z", l.getBlockZ());
+            ZoneManager.Zone z = new ZoneManager.Zone(name, l.getWorld().getName(), l.getBlockX(), l.getBlockZ(), radius);
+            List<ZoneManager.Zone> close = zones.tooClose(z, gap);
+            if (!close.isEmpty()) {
+                editor.show(p, List.of(z), close);
+                lang.send(sender, "zone.too-close", "other", close.get(0).name(), "gap", gap);
+                return;
+            }
+            editor.propose(p, z);
+            lang.send(sender, "zone.proposal", "name", name, "radius", radius, "x", z.x(), "z", z.z(),
+                    "seconds", ZoneEditor.PREVIEW_SECONDS);
+            return;
+        }
+        if (args.length >= 2 && Words.is(args[1], Words.CONFIRM)) {
+            if (!(sender instanceof Player p)) return;
+            ZoneManager.Zone z = editor.take(p);
+            if (z == null) {
+                lang.send(sender, "zone.confirm-none");
+                return;
+            }
+            List<ZoneManager.Zone> close = zones.tooClose(z, gap);
+            if (!close.isEmpty() || zones.get(z.name()) != null) {
+                lang.send(sender, close.isEmpty() ? "zone.exists" : "zone.too-close",
+                        "name", z.name(), "other", close.isEmpty() ? z.name() : close.get(0).name(), "gap", gap);
+                return;
+            }
+            zones.add(z);
+            lang.send(sender, "zone.added", "name", z.name(), "radius", z.radius(), "x", z.x(), "z", z.z());
+            return;
+        }
+        if (args.length >= 2 && Words.is(args[1], Words.CANCEL)) {
+            if (sender instanceof Player p) editor.take(p);
+            lang.send(sender, "zone.cancelled");
+            return;
+        }
+        if (args.length >= 2 && Words.is(args[1], Words.SHOW)) {
+            if (!(sender instanceof Player p)) return;
+            List<ZoneManager.Zone> show;
+            if (args.length >= 3) {
+                ZoneManager.Zone z = zones.get(args[2]);
+                if (z == null) {
+                    lang.send(sender, "zone.not-found");
+                    return;
+                }
+                show = List.of(z);
+            } else {
+                show = new ArrayList<>(zones.all());
+            }
+            editor.show(p, show, List.of());
+            lang.send(sender, "zone.showing", "seconds", ZoneEditor.PREVIEW_SECONDS);
             return;
         }
         if (args.length >= 2 && Words.is(args[1], Words.REMOVE)) {
@@ -345,12 +428,13 @@ public final class SchCommand implements TabExecutor {
             return switch (sub) {
                 case SELECT -> filter(plugin.registry().names().stream(), a);
                 case ROTATE -> filter(Stream.of(Words.of(Words.RIGHT, code), Words.of(Words.LEFT, code)), a);
-                case PLACE -> filter(Stream.of(Words.of(Words.HERE, code)), a);
+                case LOAD -> filter(Stream.of(Words.of(Words.HERE, code)), a);
                 case BUILD -> filter(Stream.of(Words.of(Words.FULL, code), Words.of(Words.LAYER, code),
-                        Words.of(Words.HERE, code), Words.of(Words.OFF, code)), a);
+                        Words.of(Words.HERE, code), Words.of(Words.OFF, code), Words.of(Words.RESUME, code)), a);
                 case LAYER -> filter(Stream.of(Words.of(Words.UP, code), Words.of(Words.DOWN, code)), a);
                 case LANGUAGE -> filter(Stream.of("pt", "en"), a);
-                case ZONE -> admin ? filter(Stream.of(Words.of(Words.ADD, code), Words.of(Words.REMOVE, code),
+                case ZONE -> admin ? filter(Stream.of(Words.of(Words.ADD, code), Words.of(Words.CONFIRM, code),
+                        Words.of(Words.CANCEL, code), Words.of(Words.SHOW, code), Words.of(Words.REMOVE, code),
                         Words.of(Words.LIST, code)), a) : List.of();
                 default -> List.of();
             };
@@ -358,7 +442,7 @@ public final class SchCommand implements TabExecutor {
         if (args.length == 3 && sub == Sub.BUILD) {
             return filter(Stream.of(Words.of(Words.FULL, code), Words.of(Words.LAYER, code), Words.of(Words.HERE, code)), a);
         }
-        if (args.length == 3 && sub == Sub.ZONE && admin && Words.is(args[1], Words.REMOVE)) {
+        if (args.length == 3 && sub == Sub.ZONE && admin && (Words.is(args[1], Words.REMOVE) || Words.is(args[1], Words.SHOW))) {
             return filter(plugin.zones().all().stream().map(ZoneManager.Zone::name), a);
         }
         return List.of();

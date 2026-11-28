@@ -5,6 +5,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.logging.Logger;
@@ -79,6 +80,24 @@ public final class ZoneManager {
 
     public Collection<Zone> all() {
         return new ArrayList<>(zones.values());
+    }
+
+    public Zone get(String name) {
+        return zones.get(normalize(name));
+    }
+
+    /**
+     * Zonas perto demais de uma zona nova: as bordas têm que ficar a pelo menos "gap" blocos.
+     * Uma zona com o mesmo nome não conta (ela seria substituída).
+     */
+    public List<Zone> tooClose(Zone z, int gap) {
+        List<Zone> out = new ArrayList<>();
+        for (Zone o : zones.values()) {
+            if (o.name().equals(z.name()) || !o.world().equals(z.world())) continue;
+            double d = Math.hypot(o.x() - z.x(), o.z() - z.z());
+            if (d < o.radius() + z.radius() + gap) out.add(o);
+        }
+        return out;
     }
 
     public Zone intersecting(String worldName, int minX, int minZ, int maxX, int maxZ) {
