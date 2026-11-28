@@ -52,11 +52,10 @@ build:
     refresh-ticks: 20
     # Máximo de pontinhos por atualização (bloco errado, ou tudo se não tiver Geyser).
     max-particles: 150
-    # Com o Geyser-Spigot no servidor, o que falta aparece como um bloco caindo pequeno e parado,
-    # que só existe no celular/console daquele jogador (sem colisão, ninguém mais vê).
-    # Se der problema, desligue (false) e volta a usar pontinhos azuis.
-    falling-block-ghosts: true
-    # Tamanho do bloco fantasma no Bedrock (1.0 = bloco inteiro).
+    # EXPERIMENTAL (desligado): com o Geyser-Spigot, mostra o que falta como "bloco caindo" parado só no
+    # cliente do jogador. No teste o Bedrock desenhou os blocos gigantes e deformados, então fica desligado.
+    falling-block-ghosts: false
+    # Tamanho do bloco caindo acima (1.0 = bloco inteiro).
     ghost-scale: 0.5
     max-ghost-blocks: 200
 

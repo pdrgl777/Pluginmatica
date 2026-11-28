@@ -47,8 +47,9 @@ import org.joml.Vector3f;
  *      Java    -> bloco fantasma (BlockDisplay visível só pra ele, sem colisão, com modelo e cor certos);
  *      Bedrock -> com Geyser: bloco caindo pequeno, parado, só no cliente dele (ver GeyserGhosts);
  *                 sem Geyser (ou desligado na config): pontinho azul, com limites bem menores;
- *  - bloco errado  -> pontinho vermelho;
- *  - virado errado -> pontinho laranja;
+ *  - bloco errado  -> Java: fantasma com contorno vermelho (o contorno aparece através do bloco errado);
+ *                     Bedrock: pontinho vermelho na face virada pro jogador (fora do bloco);
+ *  - virado errado -> o mesmo, em laranja;
  *  - certo         -> nada.
  * Nenhum bloco é colocado no mundo. A action bar mostra o bloco mirado e o que precisa ali.
  */
@@ -69,18 +70,22 @@ public final class BuildManager {
         Transform cachedTransform;
         BlockData[] palette;
         boolean announcedComplete;
-        final Map<Long, BlockDisplay> ghosts = new HashMap<>();
+        final Map<Long, Ghost> ghosts = new HashMap<>();
         /** Fantasmas do Bedrock (entidades que só existem no cliente). id -1 = bloco que o Bedrock não tem. */
         final Map<Long, BedrockGhost> bedrockGhosts = new HashMap<>();
     }
 
     private record BedrockGhost(long id, BlockData data) {}
 
+    private record Ghost(BlockDisplay display, Status status) {}
+
     private record Mark(int x, int y, int z, Status status, BlockData target, double dist) {}
 
     private static final Particle.DustOptions BLUE = new Particle.DustOptions(Color.fromRGB(80, 190, 255), 0.8f);
     private static final Particle.DustOptions RED = new Particle.DustOptions(Color.fromRGB(255, 50, 50), 1.4f);
     private static final Particle.DustOptions ORANGE = new Particle.DustOptions(Color.fromRGB(255, 160, 30), 1.3f);
+    private static final Color GLOW_WRONG = Color.fromRGB(255, 45, 45);
+    private static final Color GLOW_WRONG_STATE = Color.fromRGB(255, 160, 30);
     private static final int TASK_PERIOD = 5;
     /** Quantos blocos fantasmas podem nascer por atualização (o resto vem nas próximas). */
     private static final int GHOST_SPAWNS_PER_UPDATE = 300;
@@ -355,30 +360,52 @@ public final class BuildManager {
         missingMarks.sort(nearest);
         wrongMarks.sort(nearest);
 
-        boolean bedrockGhosts = bedrock && cfg.bedrockGhosts() && geyserReady();
-        if (bedrock && !bedrockGhosts) {
+        Location eye = p.getEyeLocation();
+        if (bedrock) {
+            boolean bedrockGhosts = cfg.bedrockGhosts() && geyserReady();
             int budget = cfg.bedrockMaxParticles();
             for (Mark m : wrongMarks) {
                 if (budget-- <= 0) break;
-                p.spawnParticle(Particle.DUST, m.x + 0.5, m.y + 0.5, m.z + 0.5, 1, 0, 0, 0, 0,
-                        m.status == Status.WRONG ? RED : ORANGE);
+                wrongParticle(p, m, eye, 1, 0);
             }
-            for (Mark m : missingMarks) {
-                if (budget-- <= 0) break;
-                p.spawnParticle(Particle.DUST, m.x + 0.5, m.y + 0.5, m.z + 0.5, 1, 0, 0, 0, 0, BLUE);
+            if (bedrockGhosts) {
+                int max = cfg.bedrockMaxGhosts();
+                syncBedrockGhosts(p, v, missingMarks.size() > max ? missingMarks.subList(0, max) : missingMarks);
+            } else {
+                for (Mark m : missingMarks) {
+                    if (budget-- <= 0) break;
+                    p.spawnParticle(Particle.DUST, m.x + 0.5, m.y + 0.5, m.z + 0.5, 1, 0, 0, 0, 0, BLUE);
+                }
             }
         } else {
-            int max = bedrock ? cfg.bedrockMaxGhosts() : cfg.ghostMax();
-            List<Mark> wanted = missingMarks.size() > max ? missingMarks.subList(0, max) : missingMarks;
-            if (bedrock) syncBedrockGhosts(p, v, wanted);
-            else syncGhosts(p, v, world, wanted);
-            int budget = bedrock ? cfg.bedrockMaxParticles() : cfg.buildMaxParticles();
-            for (Mark m : wrongMarks) {
-                if (budget-- <= 0) break;
-                p.spawnParticle(Particle.DUST, m.x + 0.5, m.y + 0.5, m.z + 0.5, 2, 0.2, 0.2, 0.2, 0,
-                        m.status == Status.WRONG ? RED : ORANGE);
+            // Bloco errado: um fantasma do bloco certo com contorno vermelho/laranja. O fantasma fica escondido
+            // dentro do bloco errado, mas o contorno aparece através dele. Erros vêm primeiro na fila.
+            boolean glow = cfg.ghostGlow();
+            List<Mark> wanted = new ArrayList<>(wrongMarks.size() + missingMarks.size());
+            if (glow) wanted.addAll(wrongMarks);
+            wanted.addAll(missingMarks);
+            int max = cfg.ghostMax();
+            syncGhosts(p, v, world, wanted.size() > max ? wanted.subList(0, max) : wanted);
+            if (!glow) {
+                int budget = cfg.buildMaxParticles();
+                for (Mark m : wrongMarks) {
+                    if (budget-- <= 0) break;
+                    wrongParticle(p, m, eye, 3, 0.15);
+                }
             }
         }
+    }
+
+    /** Pontinho de bloco errado na face virada pro jogador, um pouco pra fora (dentro do bloco não aparece). */
+    private static void wrongParticle(Player p, Mark m, Location eye, int count, double spread) {
+        double cx = m.x + 0.5, cy = m.y + 0.5, cz = m.z + 0.5;
+        double dx = eye.getX() - cx, dy = eye.getY() - cy, dz = eye.getZ() - cz;
+        double ax = Math.abs(dx), ay = Math.abs(dy), az = Math.abs(dz);
+        if (ax >= ay && ax >= az) cx += Math.signum(dx) * 0.6;
+        else if (ay >= az) cy += Math.signum(dy) * 0.6;
+        else cz += Math.signum(dz) * 0.6;
+        p.spawnParticle(Particle.DUST, cx, cy, cz, count, spread, spread, spread, 0,
+                m.status == Status.WRONG ? RED : ORANGE);
     }
 
     private static boolean surrounded(Mark m, Set<Long> missing) {
@@ -395,22 +422,22 @@ public final class BuildManager {
         int spawns = 0;
         for (Mark m : wanted) {
             long key = BlockKey.of(m.x, m.y, m.z);
-            BlockDisplay d = v.ghosts.get(key);
-            if (d != null && d.isValid() && d.getBlock().equals(m.target)) {
+            Ghost g = v.ghosts.get(key);
+            if (g != null && g.status() == m.status && g.display().isValid() && g.display().getBlock().equals(m.target)) {
                 keep.add(key);
                 continue;
             }
             if (spawns >= GHOST_SPAWNS_PER_UPDATE) continue; // o resto aparece nas próximas atualizações
-            if (d != null) d.remove();
-            v.ghosts.put(key, spawnGhost(p, world, m));
+            if (g != null) g.display().remove();
+            v.ghosts.put(key, new Ghost(spawnGhost(p, world, m), m.status));
             keep.add(key);
             spawns++;
         }
-        Iterator<Map.Entry<Long, BlockDisplay>> it = v.ghosts.entrySet().iterator();
+        Iterator<Map.Entry<Long, Ghost>> it = v.ghosts.entrySet().iterator();
         while (it.hasNext()) {
-            Map.Entry<Long, BlockDisplay> e = it.next();
-            if (!keep.contains(e.getKey()) || !e.getValue().isValid()) {
-                e.getValue().remove();
+            Map.Entry<Long, Ghost> e = it.next();
+            if (!keep.contains(e.getKey()) || !e.getValue().display().isValid()) {
+                e.getValue().display().remove();
                 it.remove();
             }
         }
@@ -426,9 +453,14 @@ public final class BuildManager {
             e.setTransformation(new Transformation(new Vector3f(off, off, off), new AxisAngle4f(),
                     new Vector3f(s, s, s), new AxisAngle4f()));
             // Contorno colorido: deixa claro que é fantasma (bloco de verdade nunca tem contorno).
+            // Azul = falta colocar, vermelho = bloco errado, laranja = virado errado.
             if (plugin.cfg().ghostGlow()) {
                 e.setGlowing(true);
-                e.setGlowColorOverride(plugin.cfg().ghostGlowColor());
+                e.setGlowColorOverride(switch (m.status) {
+                    case WRONG -> GLOW_WRONG;
+                    case WRONG_STATE -> GLOW_WRONG_STATE;
+                    default -> plugin.cfg().ghostGlowColor();
+                });
             }
         });
         p.showEntity(plugin, d);             // ...menos pra quem está construindo
@@ -436,7 +468,7 @@ public final class BuildManager {
     }
 
     private void clearGhosts(UUID player, View v) {
-        for (BlockDisplay d : v.ghosts.values()) d.remove();
+        for (Ghost g : v.ghosts.values()) g.display().remove();
         v.ghosts.clear();
         clearBedrockGhosts(player, v);
     }

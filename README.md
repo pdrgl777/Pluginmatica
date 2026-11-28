@@ -29,16 +29,16 @@ Mostra a schematic **só pra você**, sem colocar nenhum bloco, comparando com o
 
 | Visual | Significado |
 |---|---|
-| Bloco fantasma pela metade *(Java: com contorno azul; Bedrock: bloco caindo parado, via Geyser)*, só seu e sem colisão | Falta colocar |
-| Pontinho vermelho | Bloco errado |
-| Pontinho laranja | Bloco certo, virado errado |
+| Bloco fantasma pela metade com contorno azul *(Java: só seu, sem colisão)* / pontinho azul *(Bedrock)* | Falta colocar |
+| Contorno vermelho, visto através do bloco *(Java)* / pontinho vermelho na frente do bloco *(Bedrock)* | Bloco errado |
+| O mesmo, em laranja | Bloco certo, virado errado |
 | Nada | Certo |
 
 A **action bar** mostra o nome do bloco que você está mirando (traduzido pelo próprio jogo) e o que precisa ali; quando não está mirando nada, mostra quantos faltam.
 
 - `/sch construir` (ou `build`): se a prévia estiver colada, ela é removida e o modo construir começa no mesmo lugar; senão, começa onde você colou por último ou no bloco que está olhando.
 - No Bedrock o modo construir começa **por camada** (mais leve); `/sch construir completo` mostra tudo, com aviso de que pode lagar. O raio, a quantidade e a frequência dos pontinhos também são menores (`build.bedrock` na config).
-- **Bedrock com Geyser-Spigot no servidor:** o que falta aparece como um bloco caindo pequeno e parado, que só existe no aparelho daquele jogador (o servidor nem sabe dele, então não atrapalha colocar bloco). Ainda não tem contorno colorido, porque o Bedrock não tem esse efeito. Se der problema, `build.bedrock.falling-block-ghosts: false` volta pros pontinhos azuis. Sem Geyser (ou com uma versão incompatível), usa pontinhos sozinho.
+- `build.bedrock.falling-block-ghosts: true` (experimental, desligado) tenta mostrar o que falta no Bedrock como "bloco caindo" parado, via Geyser. No teste o Bedrock desenhou os blocos gigantes e deformados.
 - `completo` / `full` (padrão): a schematic toda, escondendo blocos que ficam por dentro.
 - `camada` / `layer`: uma camada por vez. O item **Trocar Camada** sobe (clique direito) e desce (clique esquerdo ou agachado). Se o inventário estiver cheio, use `/sch camada subir|descer|<número>`.
 - No modo construir, clicar com o item **Colocar Schematic** move as partículas pra outro lugar.
