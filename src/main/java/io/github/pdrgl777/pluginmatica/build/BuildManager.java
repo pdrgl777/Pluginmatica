@@ -399,6 +399,11 @@ public final class BuildManager {
             e.setVisibleByDefault(false);    // invisível pra todo mundo...
             e.setTransformation(new Transformation(new Vector3f(off, off, off), new AxisAngle4f(),
                     new Vector3f(s, s, s), new AxisAngle4f()));
+            // Contorno colorido: deixa claro que é fantasma (bloco de verdade nunca tem contorno).
+            if (plugin.cfg().ghostGlow()) {
+                e.setGlowing(true);
+                e.setGlowColorOverride(plugin.cfg().ghostGlowColor());
+            }
         });
         p.showEntity(plugin, d);             // ...menos pra quem está construindo
         return d;

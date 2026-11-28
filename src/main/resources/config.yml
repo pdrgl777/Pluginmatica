@@ -40,8 +40,12 @@ build:
     # No Java o que falta aparece como bloco fantasma (entidade de exibição só pra você),
     # com o modelo e a cor certos. Máximo de blocos fantasmas por jogador (os mais perto primeiro).
     max-ghost-blocks: 1500
-    # Tamanho do bloco fantasma (1.0 = bloco inteiro). Um pouco menor evita "piscar" com blocos vizinhos.
-    ghost-scale: 0.98
+    # Tamanho do bloco fantasma (1.0 = bloco inteiro). Menor que 1 deixa claro o que é fantasma e o que
+    # já foi colocado de verdade. 0.5 = metade, no centro do bloco.
+    ghost-scale: 0.5
+    # Contorno brilhante colorido nos blocos fantasmas (aparece através das paredes, como o efeito "glowing").
+    ghost-glow: true
+    ghost-glow-color: '#4FC3FF'
   bedrock:
     # O Bedrock não mostra blocos fantasmas, então usa pontinhos, e aguenta bem menos partículas.
     radius: 12

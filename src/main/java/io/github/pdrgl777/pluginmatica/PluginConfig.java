@@ -21,6 +21,8 @@ public record PluginConfig(
         int buildMaxParticles,
         int ghostMax,
         float ghostScale,
+        boolean ghostGlow,
+        org.bukkit.Color ghostGlowColor,
         int bedrockRadius,
         int bedrockRefreshTicks,
         int bedrockMaxParticles,
@@ -52,13 +54,24 @@ public record PluginConfig(
                 roundTo5(c.getInt("build.refresh-ticks", 10)),
                 Math.max(10, c.getInt("build.max-particles", 500)),
                 Math.max(10, c.getInt("build.java.max-ghost-blocks", 1500)),
-                (float) Math.max(0.1, Math.min(1.0, c.getDouble("build.java.ghost-scale", 0.98))),
+                (float) Math.max(0.1, Math.min(1.0, c.getDouble("build.java.ghost-scale", 0.5))),
+                c.getBoolean("build.java.ghost-glow", true),
+                parseColor(c.getString("build.java.ghost-glow-color", "#4FC3FF"), log),
                 Math.max(4, c.getInt("build.bedrock.radius", 12)),
                 roundTo5(c.getInt("build.bedrock.refresh-ticks", 20)),
                 Math.max(10, c.getInt("build.bedrock.max-particles", 150)),
                 c.getBoolean("build.bedrock.ghost-blocks", false),
                 Math.max(10, c.getInt("build.bedrock.max-ghost-blocks", 200)),
                 blacklist);
+    }
+
+    private static org.bukkit.Color parseColor(String hex, Logger log) {
+        try {
+            return org.bukkit.Color.fromRGB(Integer.parseInt(hex.replace("#", "").trim(), 16) & 0xFFFFFF);
+        } catch (NumberFormatException | NullPointerException e) {
+            log.warning("Cor inválida em build.java.ghost-glow-color: " + hex + " (use algo como #4FC3FF)");
+            return org.bukkit.Color.fromRGB(0x4FC3FF);
+        }
     }
 
     /** O loop do modo construir roda a cada 5 ticks, então os intervalos são múltiplos de 5. */

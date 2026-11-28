@@ -29,7 +29,7 @@ Mostra a schematic **só pra você**, sem colocar nenhum bloco, comparando com o
 
 | Visual | Significado |
 |---|---|
-| Bloco fantasma *(Java: entidade de exibição só sua, sem colisão, com modelo e cor certos)* / pontinho azul *(Bedrock)* | Falta colocar |
+| Bloco fantasma pela metade com contorno azul *(Java: entidade de exibição só sua, sem colisão, com modelo e cor certos)* / pontinho azul *(Bedrock)* | Falta colocar |
 | Pontinho vermelho | Bloco errado |
 | Pontinho laranja | Bloco certo, virado errado |
 | Nada | Certo |
