@@ -28,6 +28,8 @@ public final class PluginmaticaPlugin extends JavaPlugin {
         zones = new ZoneManager(new File(getDataFolder(), "zones.yml"), getLogger());
         zones.load();
 
+        getLogger().info("Orientação dos blocos: " + io.github.pdrgl777.pluginmatica.paste.Transform.calibrateNow());
+
         sessions = new SessionManager(this);
         // Antes de qualquer coisa: se o servidor caiu com schematic colocada, devolve o que tinha antes.
         sessions.recoverJournals();

@@ -1,6 +1,12 @@
 package io.github.pdrgl777.pluginmatica.paste;
 
+import org.bukkit.Bukkit;
+import org.bukkit.block.BlockFace;
 import org.bukkit.block.data.BlockData;
+import org.bukkit.block.data.Directional;
+import org.bukkit.block.data.type.Chest;
+import org.bukkit.block.data.type.Door;
+import org.bukkit.block.data.type.Stairs;
 import org.bukkit.block.structure.Mirror;
 import org.bukkit.block.structure.StructureRotation;
 
@@ -73,14 +79,89 @@ public record Transform(int rotation, boolean mirror) {
 
     public BlockData apply(BlockData data) {
         if (data == null || (rotation == 0 && !mirror)) return data;
+        Calibration c = calibration();
         BlockData copy = data.clone();
-        if (mirror) copy.mirror(Mirror.FRONT_BACK);
+        if (mirror) {
+            copy.mirror(c.mirrorX);
+            if (c.fixHandedness) flipHandedness(copy);
+        }
         switch (rotation) {
-            case 1 -> copy.rotate(StructureRotation.CLOCKWISE_90);
+            case 1 -> copy.rotate(c.cw90);
             case 2 -> copy.rotate(StructureRotation.CLOCKWISE_180);
-            case 3 -> copy.rotate(StructureRotation.COUNTERCLOCKWISE_90);
+            case 3 -> copy.rotate(c.ccw90);
             default -> { }
         }
         return copy;
+    }
+
+    // ------------------------------------------------------------------ calibração
+    //
+    // As posições são espelhadas no eixo X e giradas no sentido horário (visto de cima). Os ESTADOS
+    // (pra onde o bloco olha, lado esquerdo/direito do baú duplo, dobradiça da porta) precisam seguir
+    // exatamente o mesmo eixo e sentido, senão baús duplos e camas quebram. Em vez de confiar no nome
+    // das constantes da API, o plugin testa com blocos conhecidos ao ligar e escolhe a certa.
+
+    private record Calibration(Mirror mirrorX, boolean fixHandedness,
+                               StructureRotation cw90, StructureRotation ccw90) {}
+
+    private static volatile Calibration calibration;
+
+    private static Calibration calibration() {
+        Calibration c = calibration;
+        if (c == null) {
+            c = calibrate();
+            calibration = c;
+        }
+        return c;
+    }
+
+    /** Roda na main thread ao ligar; devolve uma linha pro console dizendo o que foi detectado. */
+    public static String calibrateNow() {
+        Calibration c = calibrate();
+        calibration = c;
+        return "espelho X = " + c.mirrorX + (c.fixHandedness ? " (corrigindo baú/porta/escada manualmente)" : "")
+                + ", horário = " + c.cw90;
+    }
+
+    private static Calibration calibrate() {
+        // Escada olhando pro leste, espelhada no eixo X, tem que olhar pro oeste.
+        Directional stairs = (Directional) Bukkit.createBlockData("minecraft:oak_stairs[facing=east]");
+        stairs.mirror(Mirror.FRONT_BACK);
+        Mirror mirrorX = stairs.getFacing() == BlockFace.WEST ? Mirror.FRONT_BACK : Mirror.LEFT_RIGHT;
+
+        // Baú duplo espelhado troca de lado (esquerdo <-> direito). Se a API não fizer isso, a gente faz.
+        Chest chest = (Chest) Bukkit.createBlockData("minecraft:chest[facing=south,type=left]");
+        chest.mirror(mirrorX);
+        boolean fixHandedness = chest.getType() == Chest.Type.LEFT;
+
+        // Norte girado 90° no sentido horário (visto de cima) vira leste.
+        Directional probe = (Directional) Bukkit.createBlockData("minecraft:oak_stairs[facing=north]");
+        probe.rotate(StructureRotation.CLOCKWISE_90);
+        boolean cwOk = probe.getFacing() == BlockFace.EAST;
+        return new Calibration(mirrorX, fixHandedness,
+                cwOk ? StructureRotation.CLOCKWISE_90 : StructureRotation.COUNTERCLOCKWISE_90,
+                cwOk ? StructureRotation.COUNTERCLOCKWISE_90 : StructureRotation.CLOCKWISE_90);
+    }
+
+    private static void flipHandedness(BlockData d) {
+        if (d instanceof Chest chest) {
+            switch (chest.getType()) {
+                case LEFT -> chest.setType(Chest.Type.RIGHT);
+                case RIGHT -> chest.setType(Chest.Type.LEFT);
+                default -> { }
+            }
+        }
+        if (d instanceof Door door) {
+            door.setHinge(door.getHinge() == Door.Hinge.LEFT ? Door.Hinge.RIGHT : Door.Hinge.LEFT);
+        }
+        if (d instanceof Stairs stairs) {
+            switch (stairs.getShape()) {
+                case INNER_LEFT -> stairs.setShape(Stairs.Shape.INNER_RIGHT);
+                case INNER_RIGHT -> stairs.setShape(Stairs.Shape.INNER_LEFT);
+                case OUTER_LEFT -> stairs.setShape(Stairs.Shape.OUTER_RIGHT);
+                case OUTER_RIGHT -> stairs.setShape(Stairs.Shape.OUTER_LEFT);
+                default -> { }
+            }
+        }
     }
 }

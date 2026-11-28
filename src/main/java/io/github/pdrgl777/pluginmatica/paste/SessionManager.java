@@ -25,7 +25,9 @@ import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.block.Block;
+import org.bukkit.block.BlockFace;
 import org.bukkit.block.data.BlockData;
+import org.bukkit.block.data.type.Chest;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Hanging;
 import org.bukkit.entity.LivingEntity;
@@ -191,9 +193,12 @@ public final class SessionManager {
                     : "Não tem espaço livre aqui pra colocar nada da schematic.");
         }
 
+        Map<Long, Integer> keyIndex = new HashMap<>(n * 2);
+        for (int i = 0; i < n; i++) keyIndex.put(keys[i], i);
+        fixLoneChestHalves(world, keys, placed, n, keyIndex);
+
         // Nenhuma entidade (bicho, jogador, armor stand, item frame, carrinho...) pode ficar dentro de um bloco novo.
-        Set<Long> keySet = new HashSet<>(n * 2);
-        for (int i = 0; i < n; i++) keySet.add(keys[i]);
+        Set<Long> keySet = keyIndex.keySet();
         BoundingBox area = new BoundingBox(baseX, baseY, baseZ, maxX + 1, maxY + 1, maxZ + 1);
         for (Entity e : world.getNearbyEntities(area, SessionManager::isBlockingEntity)) {
             if (touches(e.getBoundingBox(), keySet)) {
@@ -389,6 +394,41 @@ public final class SessionManager {
     }
 
     // ---------------------------------------------------------------- utilitários
+
+    /**
+     * Metade de baú duplo cuja outra metade não vai existir (espaço ocupado) vira baú simples,
+     * senão aparece "quebrado" pro cliente.
+     */
+    private static void fixLoneChestHalves(World world, long[] keys, BlockData[] placed, int n, Map<Long, Integer> keyIndex) {
+        for (int i = 0; i < n; i++) {
+            if (!(placed[i] instanceof Chest chest) || chest.getType() == Chest.Type.SINGLE) continue;
+            BlockFace side = chest.getType() == Chest.Type.LEFT ? clockwise(chest.getFacing()) : clockwise(clockwise(clockwise(chest.getFacing())));
+            if (side == null) continue;
+            int px = BlockKey.x(keys[i]) + side.getModX(), py = BlockKey.y(keys[i]), pz = BlockKey.z(keys[i]) + side.getModZ();
+            Integer j = keyIndex.get(BlockKey.of(px, py, pz));
+            BlockData partner = j != null ? placed[j] : world.getBlockAt(px, py, pz).getBlockData();
+            boolean paired = partner instanceof Chest other
+                    && other.getMaterial() == chest.getMaterial()
+                    && other.getFacing() == chest.getFacing()
+                    && other.getType() != Chest.Type.SINGLE
+                    && other.getType() != chest.getType();
+            if (!paired) {
+                Chest single = (Chest) chest.clone();
+                single.setType(Chest.Type.SINGLE);
+                placed[i] = single;
+            }
+        }
+    }
+
+    private static BlockFace clockwise(BlockFace f) {
+        return switch (f) {
+            case NORTH -> BlockFace.EAST;
+            case EAST -> BlockFace.SOUTH;
+            case SOUTH -> BlockFace.WEST;
+            case WEST -> BlockFace.NORTH;
+            default -> null;
+        };
+    }
 
     /** Espaço livre = ar ou bloco substituível que não é líquido. */
     public static boolean isFreeSpace(Block b) {
