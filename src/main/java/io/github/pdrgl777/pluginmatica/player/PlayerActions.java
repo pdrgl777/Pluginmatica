@@ -116,6 +116,11 @@ public final class PlayerActions {
             lang.send(p, "select.missing", "name", sel.schematic);
             return;
         }
+        if (plugin.build().isBuilding(p)) {
+            // Colar de verdade e construir ao mesmo tempo não combina (os blocos colados contam como prontos).
+            plugin.build().stop(p, false);
+            lang.send(p, "build.stopped-for-paste");
+        }
         SessionManager sessions = plugin.sessions();
         long cooldown = sessions.cooldownSeconds(p);
         if (cooldown > 0) {

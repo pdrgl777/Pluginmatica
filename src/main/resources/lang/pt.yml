@@ -119,13 +119,15 @@ info:
 
 build:
   look: 'Olhe pra um bloco (até <range> blocos) ou cole antes com <yellow>/sch colocar</yellow> pra marcar o lugar.'
-  started: 'Construindo <yellow><name></yellow> no modo <yellow><mode></yellow> a partir de <x> <y> <z>. <gray>Textura = falta colocar, <red>vermelho</red> = bloco errado, <gold>laranja</gold> = virado errado. <yellow>/sch construir parar</yellow> pra sair.</gray>'
+  started: 'Construindo <yellow><name></yellow> no modo <yellow><mode></yellow> a partir de <x> <y> <z>. <gray>Bloco fantasma (Java) ou ponto azul (Bedrock) = falta colocar, <red>vermelho</red> = bloco errado, <gold>laranja</gold> = virado errado. <yellow>/sch construir parar</yellow> pra sair.</gray>'
   mode-full: 'completo'
   mode-layer: 'camada'
   anchor-moved: 'Partículas movidas pra <x> <y> <z>.'
   not-building: 'Você não está no modo construir.'
   stopped: 'Modo construir desligado.'
   schematic-gone: '<red>A schematic que você estava construindo foi removida da pasta.</red>'
+  preview-removed: '<gray>A prévia colada foi removida pra mostrar o que falta construir.</gray>'
+  stopped-for-paste: '<gray>Modo construir desligado pra colar a schematic.</gray>'
   complete: '<green><bold>Construção completa!</bold> A schematic <yellow><name></yellow> está igual.</green>'
   bar-other-world: '<gray>A construção está em outro mundo.</gray>'
   bar-ok: '<green>✔ <block></green>'

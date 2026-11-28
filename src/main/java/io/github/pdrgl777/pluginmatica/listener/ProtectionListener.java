@@ -48,6 +48,7 @@ import org.bukkit.event.player.PlayerBucketFillEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.world.StructureGrowEvent;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.plugin.Plugin;
 
 /**
  * Deixa os blocos da schematic intocáveis: ninguém quebra, pega item, queima, explode, empurra
@@ -58,7 +59,10 @@ public final class ProtectionListener implements Listener {
     private final SessionManager sessions;
     private final Lang lang;
 
-    public ProtectionListener(SessionManager sessions, Lang lang) {
+    private final Plugin plugin;
+
+    public ProtectionListener(Plugin plugin, SessionManager sessions, Lang lang) {
+        this.plugin = plugin;
         this.sessions = sessions;
         this.lang = lang;
     }
@@ -74,6 +78,24 @@ public final class ProtectionListener implements Listener {
         }
     }
 
+    /**
+     * O cliente (principalmente Bedrock no celular) às vezes "quebra" o bloco na tela antes do servidor
+     * responder; quando a quebra é cancelada, ele fica com um buraco fantasma. Reenvia o bloco real
+     * (e os vizinhos) logo depois, e de novo um pouco mais tarde por segurança.
+     */
+    private void resync(Player p, Block b) {
+        Runnable send = () -> {
+            if (!p.isOnline()) return;
+            p.sendBlockChange(b.getLocation(), b.getBlockData());
+            for (BlockFace f : new BlockFace[] {BlockFace.UP, BlockFace.DOWN, BlockFace.NORTH, BlockFace.SOUTH, BlockFace.EAST, BlockFace.WEST}) {
+                Block n = b.getRelative(f);
+                p.sendBlockChange(n.getLocation(), n.getBlockData());
+            }
+        };
+        plugin.getServer().getScheduler().runTaskLater(plugin, send, 1L);
+        plugin.getServer().getScheduler().runTaskLater(plugin, send, 6L);
+    }
+
     // ------------------------------------------------------------ jogadores
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
@@ -81,6 +103,7 @@ public final class ProtectionListener implements Listener {
         if (prot(e.getBlock())) {
             e.setCancelled(true);
             warn(e.getPlayer(), e.getBlock());
+            resync(e.getPlayer(), e.getBlock());
         }
     }
 
@@ -98,6 +121,7 @@ public final class ProtectionListener implements Listener {
         if (hit) {
             e.setCancelled(true);
             warn(e.getPlayer(), e.getBlockPlaced());
+            resync(e.getPlayer(), e.getBlockPlaced());
         }
     }
 

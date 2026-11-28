@@ -119,13 +119,15 @@ info:
 
 build:
   look: 'Look at a block (up to <range> blocks) or place it first with <yellow>/sch place</yellow> to mark the spot.'
-  started: 'Building <yellow><name></yellow> in <yellow><mode></yellow> mode from <x> <y> <z>. <gray>Texture = missing, <red>red</red> = wrong block, <gold>orange</gold> = wrong rotation. <yellow>/sch build off</yellow> to stop.</gray>'
+  started: 'Building <yellow><name></yellow> in <yellow><mode></yellow> mode from <x> <y> <z>. <gray>Ghost block (Java) or blue dot (Bedrock) = missing, <red>red</red> = wrong block, <gold>orange</gold> = wrong rotation. <yellow>/sch build off</yellow> to stop.</gray>'
   mode-full: 'full'
   mode-layer: 'layer'
   anchor-moved: 'Particles moved to <x> <y> <z>.'
   not-building: 'You are not in build mode.'
   stopped: 'Build mode off.'
   schematic-gone: '<red>The schematic you were building was removed from the folder.</red>'
+  preview-removed: '<gray>The placed preview was removed so you can see what is left to build.</gray>'
+  stopped-for-paste: '<gray>Build mode turned off to place the schematic.</gray>'
   complete: '<green><bold>Build complete!</bold> The schematic <yellow><name></yellow> matches.</green>'
   bar-other-world: '<gray>The build is in another world.</gray>'
   bar-ok: '<green>✔ <block></green>'

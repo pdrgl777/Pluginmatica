@@ -18,8 +18,12 @@ public record PluginConfig(
         long expireMillis,
         int buildRadius,
         int buildRefreshTicks,
-        int buildMarkerTicks,
         int buildMaxParticles,
+        int ghostMax,
+        float ghostScale,
+        int bedrockRadius,
+        int bedrockRefreshTicks,
+        int bedrockMaxParticles,
         Set<Material> blacklist) {
 
     public static PluginConfig from(FileConfiguration c, Logger log) {
@@ -44,8 +48,12 @@ public record PluginConfig(
                 Math.max(1, c.getLong("expire-after-quit-minutes", 15)) * 60_000L,
                 Math.max(4, c.getInt("build.radius", 32)),
                 roundTo5(c.getInt("build.refresh-ticks", 10)),
-                roundTo5(c.getInt("build.marker-refresh-ticks", 40)),
-                Math.max(50, c.getInt("build.max-particles", 2000)),
+                Math.max(10, c.getInt("build.max-particles", 500)),
+                Math.max(10, c.getInt("build.java.max-ghost-blocks", 1500)),
+                (float) Math.max(0.1, Math.min(1.0, c.getDouble("build.java.ghost-scale", 0.98))),
+                Math.max(4, c.getInt("build.bedrock.radius", 12)),
+                roundTo5(c.getInt("build.bedrock.refresh-ticks", 20)),
+                Math.max(10, c.getInt("build.bedrock.max-particles", 150)),
                 blacklist);
     }
 

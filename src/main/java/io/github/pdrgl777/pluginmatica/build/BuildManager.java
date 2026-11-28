@@ -12,6 +12,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -31,19 +32,24 @@ import org.bukkit.block.data.Directional;
 import org.bukkit.block.data.Orientable;
 import org.bukkit.block.data.Rotatable;
 import org.bukkit.block.data.type.Slab;
+import org.bukkit.entity.BlockDisplay;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.scheduler.BukkitTask;
+import org.bukkit.util.Transformation;
 import org.bukkit.util.Vector;
+import org.joml.AxisAngle4f;
+import org.joml.Vector3f;
 
 /**
- * Modo construir: mostra a schematic em partículas, só pro próprio jogador, e compara com o mundo:
- *  - falta colocar  -> partícula com a textura do bloco (Java) ou pontinho azul (Bedrock);
- *  - bloco errado    -> pontinho vermelho;
- *  - virado errado   -> pontinho laranja;
- *  - certo           -> nada.
- * Nenhum bloco é colocado no mundo, então não precisa de backup nem proteção.
- * A action bar mostra o nome do bloco que você está mirando e o que precisa ali.
+ * Modo construir: mostra a schematic só pro próprio jogador e compara com o mundo.
+ *  - falta colocar:
+ *      Java    -> bloco fantasma (BlockDisplay visível só pra ele, sem colisão, com modelo e cor certos);
+ *      Bedrock -> pontinho azul (o Bedrock não tem entidade de exibição), com limites bem menores;
+ *  - bloco errado  -> pontinho vermelho;
+ *  - virado errado -> pontinho laranja;
+ *  - certo         -> nada.
+ * Nenhum bloco é colocado no mundo. A action bar mostra o bloco mirado e o que precisa ali.
  */
 public final class BuildManager {
     public enum Mode { FULL, LAYER }
@@ -57,18 +63,22 @@ public final class BuildManager {
         int layer;
         Boolean bedrock;
         int missing, wrong;
+        long nextRender;
         Schematic cachedFor;
         Transform cachedTransform;
         BlockData[] palette;
         boolean announcedComplete;
+        final Map<Long, BlockDisplay> ghosts = new HashMap<>();
     }
 
     private record Mark(int x, int y, int z, Status status, BlockData target, double dist) {}
 
-    private static final Particle.DustOptions BLUE = new Particle.DustOptions(Color.fromRGB(80, 190, 255), 1.1f);
+    private static final Particle.DustOptions BLUE = new Particle.DustOptions(Color.fromRGB(80, 190, 255), 0.8f);
     private static final Particle.DustOptions RED = new Particle.DustOptions(Color.fromRGB(255, 50, 50), 1.4f);
     private static final Particle.DustOptions ORANGE = new Particle.DustOptions(Color.fromRGB(255, 160, 30), 1.3f);
     private static final int TASK_PERIOD = 5;
+    /** Quantos blocos fantasmas podem nascer por atualização (o resto vem nas próximas). */
+    private static final int GHOST_SPAWNS_PER_UPDATE = 300;
 
     private final PluginmaticaPlugin plugin;
     private final NamespacedKey layerToolKey;
@@ -115,7 +125,7 @@ public final class BuildManager {
         lang.send(p, "build.started", "name", s.name(), "mode", modeName, "x", v.ax, "y", v.ay, "z", v.az);
         if (mode == Mode.LAYER) giveLayerTool(p);
         else removeLayerTools(p);
-        render(p, v, true);
+        render(p, v);
     }
 
     public void moveAnchor(Player p, Block anchor) {
@@ -125,7 +135,7 @@ public final class BuildManager {
         v.announcedComplete = false;
         plugin.actions().selection(p).setLastAnchor(anchor);
         plugin.lang().send(p, "build.anchor-moved", "x", v.ax, "y", v.ay, "z", v.az);
-        render(p, v, true);
+        render(p, v);
     }
 
     private static void setAnchor(View v, Block anchor) {
@@ -136,24 +146,34 @@ public final class BuildManager {
     }
 
     public void stop(Player p, boolean notify) {
-        if (views.remove(p.getUniqueId()) == null) {
+        View v = views.remove(p.getUniqueId());
+        if (v == null) {
             if (notify) plugin.lang().send(p, "build.not-building");
             return;
         }
+        clearGhosts(v);
         removeLayerTools(p);
         if (notify) plugin.lang().send(p, "build.stopped");
     }
 
     public void forget(UUID player) {
-        views.remove(player);
+        View v = views.remove(player);
+        if (v != null) clearGhosts(v);
     }
 
-    /** Re-desenha na hora (ex.: depois de girar/espelhar). */
+    /** Ao desligar o plugin: some com todos os blocos fantasmas. */
+    public void shutdown() {
+        if (task != null) task.cancel();
+        for (View v : views.values()) clearGhosts(v);
+        views.clear();
+    }
+
+    /** Re-desenha na hora (ex.: depois de girar/espelhar/trocar de schematic). */
     public void refresh(Player p) {
         View v = views.get(p.getUniqueId());
         if (v != null) {
             v.announcedComplete = false;
-            render(p, v, true);
+            render(p, v);
         }
     }
 
@@ -170,7 +190,7 @@ public final class BuildManager {
         v.layer = Math.max(0, Math.min(s.height() - 1, v.layer + delta));
         v.announcedComplete = false;
         plugin.lang().bar(p, "build.bar-layer-changed", "layer", v.layer + 1, "total", s.height(), "y", v.ay + v.layer);
-        render(p, v, true);
+        render(p, v);
     }
 
     public void setLayer(Player p, int oneBased) {
@@ -212,24 +232,17 @@ public final class BuildManager {
         task = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, TASK_PERIOD, TASK_PERIOD);
     }
 
-    public void stopTask() {
-        if (task != null) task.cancel();
-    }
-
     private void tick() {
         if (views.isEmpty()) return;
         ticks += TASK_PERIOD;
-        PluginConfig cfg = plugin.cfg();
-        boolean refresh = ticks % cfg.buildRefreshTicks() < TASK_PERIOD;
-        boolean markers = ticks % cfg.buildMarkerTicks() < TASK_PERIOD;
         for (Map.Entry<UUID, View> e : new ArrayList<>(views.entrySet())) {
             Player p = Bukkit.getPlayer(e.getKey());
+            View v = e.getValue();
             if (p == null) {
-                views.remove(e.getKey());
+                forget(e.getKey());
                 continue;
             }
-            View v = e.getValue();
-            if (refresh) render(p, v, markers);
+            if (ticks >= v.nextRender) render(p, v);
             actionBar(p, v);
         }
     }
@@ -253,25 +266,33 @@ public final class BuildManager {
         return s;
     }
 
-    private void render(Player p, View v, boolean markers) {
+    private void render(Player p, View v) {
         Schematic s = prepare(p, v);
         if (s == null) return;
-        World world = p.getWorld();
-        if (!world.getUID().equals(v.worldId)) return;
         if (v.bedrock == null) v.bedrock = isBedrock(p);
-
         PluginConfig cfg = plugin.cfg();
+        boolean bedrock = v.bedrock;
+        v.nextRender = ticks + (bedrock ? cfg.bedrockRefreshTicks() : cfg.buildRefreshTicks());
+
+        World world = p.getWorld();
+        if (!world.getUID().equals(v.worldId)) {
+            clearGhosts(v);
+            return;
+        }
+
         Transform t = v.cachedTransform;
         int w = s.width(), h = s.height(), l = s.length();
         int[] cells = s.blocks();
         Location loc = p.getLocation();
         double px = loc.getX(), py = loc.getY(), pz = loc.getZ();
-        double radius2 = (double) cfg.buildRadius() * cfg.buildRadius();
+        int radius = bedrock ? cfg.bedrockRadius() : cfg.buildRadius();
+        double radius2 = (double) radius * radius;
         boolean layerMode = v.mode == Mode.LAYER;
         int y0 = layerMode ? v.layer : 0;
         int y1 = layerMode ? v.layer : h - 1;
 
-        List<Mark> marks = new ArrayList<>();
+        List<Mark> missingMarks = new ArrayList<>();
+        List<Mark> wrongMarks = new ArrayList<>();
         Set<Long> missingKeys = new HashSet<>();
         int missing = 0, wrong = 0;
         for (int y = y0; y <= y1; y++) {
@@ -291,10 +312,11 @@ public final class BuildManager {
                     if (st == Status.MISSING) {
                         missing++;
                         missingKeys.add(BlockKey.of(wx, wy, wz));
+                        if (d2 <= radius2) missingMarks.add(new Mark(wx, wy, wz, st, target, d2));
                     } else {
                         wrong++;
+                        if (d2 <= radius2) wrongMarks.add(new Mark(wx, wy, wz, st, target, d2));
                     }
-                    if (d2 <= radius2) marks.add(new Mark(wx, wy, wz, st, target, d2));
                 }
             }
         }
@@ -303,25 +325,30 @@ public final class BuildManager {
 
         // No modo completo, bloco que falta e está todo cercado por outros que faltam não aparece (fica escondido mesmo).
         if (!layerMode) {
-            marks.removeIf(m -> m.status == Status.MISSING && surrounded(m, missingKeys));
+            missingMarks.removeIf(m -> surrounded(m, missingKeys));
         }
-        if (marks.size() > cfg.buildMaxParticles()) {
-            marks.sort(Comparator.comparingDouble(Mark::dist));
-            marks = marks.subList(0, cfg.buildMaxParticles());
-        }
-        for (Mark m : marks) {
-            double cx = m.x + 0.5, cy = m.y + 0.5, cz = m.z + 0.5;
-            switch (m.status) {
-                case MISSING -> {
-                    if (v.bedrock) {
-                        p.spawnParticle(Particle.DUST, cx, cy, cz, 1, 0, 0, 0, 0, BLUE);
-                    } else if (markers) {
-                        p.spawnParticle(Particle.BLOCK_MARKER, cx, cy, cz, 1, 0, 0, 0, 0, m.target);
-                    }
-                }
-                case WRONG -> p.spawnParticle(Particle.DUST, cx, cy, cz, 2, 0.2, 0.2, 0.2, 0, RED);
-                case WRONG_STATE -> p.spawnParticle(Particle.DUST, cx, cy, cz, 2, 0.2, 0.2, 0.2, 0, ORANGE);
-                default -> { }
+        Comparator<Mark> nearest = Comparator.comparingDouble(Mark::dist);
+        missingMarks.sort(nearest);
+        wrongMarks.sort(nearest);
+
+        if (bedrock) {
+            int budget = cfg.bedrockMaxParticles();
+            for (Mark m : wrongMarks) {
+                if (budget-- <= 0) break;
+                p.spawnParticle(Particle.DUST, m.x + 0.5, m.y + 0.5, m.z + 0.5, 1, 0, 0, 0, 0,
+                        m.status == Status.WRONG ? RED : ORANGE);
+            }
+            for (Mark m : missingMarks) {
+                if (budget-- <= 0) break;
+                p.spawnParticle(Particle.DUST, m.x + 0.5, m.y + 0.5, m.z + 0.5, 1, 0, 0, 0, 0, BLUE);
+            }
+        } else {
+            syncGhosts(p, v, world, missingMarks.size() > cfg.ghostMax() ? missingMarks.subList(0, cfg.ghostMax()) : missingMarks);
+            int budget = cfg.buildMaxParticles();
+            for (Mark m : wrongMarks) {
+                if (budget-- <= 0) break;
+                p.spawnParticle(Particle.DUST, m.x + 0.5, m.y + 0.5, m.z + 0.5, 2, 0.2, 0.2, 0.2, 0,
+                        m.status == Status.WRONG ? RED : ORANGE);
             }
         }
     }
@@ -330,6 +357,54 @@ public final class BuildManager {
         return missing.contains(BlockKey.of(m.x + 1, m.y, m.z)) && missing.contains(BlockKey.of(m.x - 1, m.y, m.z))
                 && missing.contains(BlockKey.of(m.x, m.y + 1, m.z)) && missing.contains(BlockKey.of(m.x, m.y - 1, m.z))
                 && missing.contains(BlockKey.of(m.x, m.y, m.z + 1)) && missing.contains(BlockKey.of(m.x, m.y, m.z - 1));
+    }
+
+    // ------------------------------------------------------------ blocos fantasmas (Java)
+
+    /** Deixa exatamente os blocos fantasmas de "wanted" no mundo, criando/removendo só a diferença. */
+    private void syncGhosts(Player p, View v, World world, List<Mark> wanted) {
+        Set<Long> keep = new HashSet<>(wanted.size() * 2);
+        int spawns = 0;
+        for (Mark m : wanted) {
+            long key = BlockKey.of(m.x, m.y, m.z);
+            BlockDisplay d = v.ghosts.get(key);
+            if (d != null && d.isValid() && d.getBlock().equals(m.target)) {
+                keep.add(key);
+                continue;
+            }
+            if (spawns >= GHOST_SPAWNS_PER_UPDATE) continue; // o resto aparece nas próximas atualizações
+            if (d != null) d.remove();
+            v.ghosts.put(key, spawnGhost(p, world, m));
+            keep.add(key);
+            spawns++;
+        }
+        Iterator<Map.Entry<Long, BlockDisplay>> it = v.ghosts.entrySet().iterator();
+        while (it.hasNext()) {
+            Map.Entry<Long, BlockDisplay> e = it.next();
+            if (!keep.contains(e.getKey()) || !e.getValue().isValid()) {
+                e.getValue().remove();
+                it.remove();
+            }
+        }
+    }
+
+    private BlockDisplay spawnGhost(Player p, World world, Mark m) {
+        float s = plugin.cfg().ghostScale();
+        float off = (1f - s) / 2f;
+        BlockDisplay d = world.spawn(new Location(world, m.x, m.y, m.z), BlockDisplay.class, e -> {
+            e.setBlock(m.target);
+            e.setPersistent(false);          // nunca é salvo no mundo (crash/desligar não deixa lixo)
+            e.setVisibleByDefault(false);    // invisível pra todo mundo...
+            e.setTransformation(new Transformation(new Vector3f(off, off, off), new AxisAngle4f(),
+                    new Vector3f(s, s, s), new AxisAngle4f()));
+        });
+        p.showEntity(plugin, d);             // ...menos pra quem está construindo
+        return d;
+    }
+
+    private static void clearGhosts(View v) {
+        for (BlockDisplay d : v.ghosts.values()) d.remove();
+        v.ghosts.clear();
     }
 
     // ------------------------------------------------------------ action bar
@@ -424,7 +499,7 @@ public final class BuildManager {
 
     // ------------------------------------------------------------ Bedrock
 
-    /** Jogador do Bedrock (via Floodgate) não vê a partícula com textura de bloco; usa pontinhos coloridos. */
+    /** Jogador do Bedrock (via Floodgate) não vê entidades de exibição; usa pontinhos coloridos. */
     private static boolean isBedrock(Player p) {
         try {
             Class<?> api = Class.forName("org.geysermc.floodgate.api.FloodgateApi");

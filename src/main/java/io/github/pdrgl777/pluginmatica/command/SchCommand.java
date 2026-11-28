@@ -16,7 +16,9 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickEvent;
 import net.kyori.adventure.text.event.HoverEvent;
 import net.kyori.adventure.text.format.NamedTextColor;
+import org.bukkit.Bukkit;
 import org.bukkit.Location;
+import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
 import org.bukkit.command.Command;
@@ -199,6 +201,21 @@ public final class SchCommand implements TabExecutor {
         }
         if (mode == null) mode = building ? build.mode(p) : BuildManager.Mode.FULL;
         Block anchor = null;
+
+        // Se a prévia (blocos colados) estiver no mundo, tira ela e constrói no mesmo lugar:
+        // senão os blocos colados contam como "já construído" e nenhuma partícula aparece.
+        PasteSession preview = plugin.sessions().sessionOf(p.getUniqueId());
+        if (preview != null) {
+            World w = Bukkit.getWorld(preview.worldId());
+            Block previewAnchor = w == null ? null : w.getBlockAt(preview.anchorX(), preview.anchorY(), preview.anchorZ());
+            plugin.sessions().restore(preview, "construir");
+            plugin.lang().send(p, "build.preview-removed");
+            if (!here && previewAnchor != null) {
+                build.start(p, previewAnchor, mode);
+                return;
+            }
+        }
+
         if (here) {
             anchor = lookedAt(p);
             if (anchor == null) {

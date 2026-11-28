@@ -28,16 +28,25 @@ limits:
 # Se ele voltar antes, nada acontece.
 expire-after-quit-minutes: 15
 
-# Modo construir (/sch construir): mostra a schematic em partículas só pra quem está construindo.
+# Modo construir (/sch construir): mostra a schematic só pra quem está construindo.
 build:
-  # Até que distância do jogador as partículas aparecem.
+  # Até que distância do jogador aparece o que falta (Java).
   radius: 32
-  # De quanto em quanto tempo (ticks) as partículas são atualizadas.
+  # De quanto em quanto tempo (ticks) a visualização é atualizada (Java).
   refresh-ticks: 10
-  # A partícula com a textura do bloco dura ~4s no cliente, então é reenviada menos vezes.
-  marker-refresh-ticks: 40
-  # Máximo de partículas por atualização, por jogador (as mais perto têm prioridade).
-  max-particles: 2000
+  # Máximo de partículas de "bloco errado" por atualização (Java).
+  max-particles: 500
+  java:
+    # No Java o que falta aparece como bloco fantasma (entidade de exibição só pra você),
+    # com o modelo e a cor certos. Máximo de blocos fantasmas por jogador (os mais perto primeiro).
+    max-ghost-blocks: 1500
+    # Tamanho do bloco fantasma (1.0 = bloco inteiro). Um pouco menor evita "piscar" com blocos vizinhos.
+    ghost-scale: 0.98
+  bedrock:
+    # O Bedrock não mostra blocos fantasmas, então usa pontinhos, e aguenta bem menos partículas.
+    radius: 12
+    refresh-ticks: 20
+    max-particles: 150
 
 # Blocos que NUNCA são colocados (viram espaço vazio na schematic).
 # Blocos com inventário (baús etc.) sempre entram vazios, e água/lava em blocos "waterlogged" é removida.

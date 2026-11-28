@@ -25,18 +25,19 @@ Plugin para **Paper 26.3** que coloca schematics (`.litematic` e `.schem`) no mu
 
 ## Modo construir (partículas)
 
-Mostra a schematic em partículas **só pra você**, sem colocar nenhum bloco, comparando com o que já existe no mundo:
+Mostra a schematic **só pra você**, sem colocar nenhum bloco, comparando com o que já existe no mundo:
 
 | Visual | Significado |
 |---|---|
-| Textura do bloco *(Java)* / pontinho azul *(Bedrock)* | Falta colocar |
+| Bloco fantasma *(Java: entidade de exibição só sua, sem colisão, com modelo e cor certos)* / pontinho azul *(Bedrock)* | Falta colocar |
 | Pontinho vermelho | Bloco errado |
 | Pontinho laranja | Bloco certo, virado errado |
 | Nada | Certo |
 
 A **action bar** mostra o nome do bloco que você está mirando (traduzido pelo próprio jogo) e o que precisa ali; quando não está mirando nada, mostra quantos faltam.
 
-- `/sch construir` (ou `build`): começa no lugar onde você colou por último; se nunca colou, no bloco que está olhando.
+- `/sch construir` (ou `build`): se a prévia estiver colada, ela é removida e o modo construir começa no mesmo lugar; senão, começa onde você colou por último ou no bloco que está olhando.
+- No Bedrock o raio, a quantidade e a frequência dos pontinhos são menores (`build.bedrock` na config), porque o Bedrock aguenta bem menos partículas.
 - `completo` / `full` (padrão): a schematic toda, escondendo blocos que ficam por dentro.
 - `camada` / `layer`: uma camada por vez. O item **Trocar Camada** sobe (clique direito) e desce (clique esquerdo ou agachado). Se o inventário estiver cheio, use `/sch camada subir|descer|<número>`.
 - No modo construir, clicar com o item **Colocar Schematic** move as partículas pra outro lugar.

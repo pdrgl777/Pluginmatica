@@ -49,7 +49,7 @@ public final class PluginmaticaPlugin extends JavaPlugin {
         actions = new PlayerActions(this);
         build = new BuildManager(this);
         build.startTask();
-        getServer().getPluginManager().registerEvents(new ProtectionListener(sessions, lang), this);
+        getServer().getPluginManager().registerEvents(new ProtectionListener(this, sessions, lang), this);
         getServer().getPluginManager().registerEvents(new PlayerListener(this), this);
 
         PluginCommand cmd = getCommand("sch");
@@ -62,7 +62,7 @@ public final class PluginmaticaPlugin extends JavaPlugin {
 
     @Override
     public void onDisable() {
-        if (build != null) build.stopTask();
+        if (build != null) build.shutdown();
         if (sessions != null) {
             sessions.stopExpiryTask();
             int n = sessions.restoreAll("servidor desligando");
