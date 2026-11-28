@@ -4,7 +4,6 @@ import io.github.pdrgl777.pluginmatica.PluginConfig;
 import io.github.pdrgl777.pluginmatica.PluginmaticaPlugin;
 import io.github.pdrgl777.pluginmatica.schematic.Schematic;
 import io.github.pdrgl777.pluginmatica.util.BlockKey;
-import io.github.pdrgl777.pluginmatica.util.Msg;
 import io.github.pdrgl777.pluginmatica.zone.ZoneManager;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -48,9 +47,10 @@ import org.bukkit.util.BoundingBox;
  *  - sem física: nada cai, escorre ou quebra ao colar/restaurar.
  */
 public final class SessionManager {
-    public record PasteResult(String error, int placed, int alreadyBuilt, int blocked) {
-        static PasteResult fail(String error) {
-            return new PasteResult(error, 0, 0, 0);
+    /** errorKey = chave de mensagem no arquivo de idioma (null = deu certo); args = placeholders. */
+    public record PasteResult(String errorKey, Object[] args, int placed, int alreadyBuilt, int blocked) {
+        static PasteResult fail(String key, Object... args) {
+            return new PasteResult(key, args, 0, 0, 0);
         }
     }
 
@@ -88,12 +88,12 @@ public final class SessionManager {
         return new ArrayList<>(byOwner.values());
     }
 
-    /** Mensagem de cooldown, ou null se o jogador já pode colar. */
-    public String cooldownMessage(Player p) {
-        if (p.hasPermission("pluginmatica.bypass")) return null;
+    /** Segundos que faltam do cooldown (0 = já pode colar). */
+    public long cooldownSeconds(Player p) {
+        if (p.hasPermission("pluginmatica.bypass")) return 0;
         Long last = lastPaste.get(p.getUniqueId());
         long wait = last == null ? 0 : last + plugin.cfg().cooldownMillis() - System.currentTimeMillis();
-        return wait > 0 ? "Espere <yellow>" + ((wait + 999) / 1000) + "s</yellow> pra colar de novo." : null;
+        return wait > 0 ? (wait + 999) / 1000 : 0;
     }
 
     // ---------------------------------------------------------------- colar
@@ -104,17 +104,17 @@ public final class SessionManager {
         UUID ownerId = owner.getUniqueId();
 
         if (byOwner.containsKey(ownerId)) {
-            return PasteResult.fail("Você já tem uma schematic colocada. Use <yellow>/sch undo</yellow> antes.");
+            return PasteResult.fail("paste.already-have");
         }
         if (!bypass) {
             if (byOwner.size() >= cfg.maxGlobalSessions()) {
-                return PasteResult.fail("O servidor já tem schematics demais colocadas agora. Tente mais tarde.");
+                return PasteResult.fail("paste.global-limit");
             }
-            String cd = cooldownMessage(owner);
-            if (cd != null) return PasteResult.fail(cd);
+            long cd = cooldownSeconds(owner);
+            if (cd > 0) return PasteResult.fail("paste.cooldown", "seconds", cd);
         }
         if (s.nonAir() > cfg.maxBlocks()) {
-            return PasteResult.fail("Essa schematic tem " + s.nonAir() + " blocos; o limite é " + cfg.maxBlocks() + ".");
+            return PasteResult.fail("paste.too-many-blocks", "blocks", s.nonAir(), "limit", cfg.maxBlocks());
         }
 
         World world = anchor.getWorld();
@@ -127,12 +127,12 @@ public final class SessionManager {
         int maxX = ax + bounds[2], maxY = baseY + h - 1, maxZ = az + bounds[3];
 
         if (baseY < world.getMinHeight() || maxY >= world.getMaxHeight()) {
-            return PasteResult.fail("A schematic não cabe na altura do mundo aqui.");
+            return PasteResult.fail("paste.height");
         }
         if (!bypass) {
             ZoneManager.Zone zone = plugin.zones().intersecting(world.getName(), baseX, baseZ, maxX, maxZ);
             if (zone != null) {
-                return PasteResult.fail("Aqui é perto de uma área protegida (<yellow>" + Msg.esc(zone.name()) + "</yellow>).");
+                return PasteResult.fail("paste.zone", "zone", zone.name());
             }
         }
         double minDist = cfg.minPlayerDistance();
@@ -143,7 +143,7 @@ public final class SessionManager {
             double dy = outside(lo.getY(), baseY, maxY + 1);
             double dz = outside(lo.getZ(), baseZ, maxZ + 1);
             if (dx * dx + dy * dy + dz * dz <= minDist * minDist) {
-                return PasteResult.fail("<yellow>" + Msg.esc(other.getName()) + "</yellow> está perto demais da área.");
+                return PasteResult.fail("paste.player-near", "player", other.getName());
             }
         }
 
@@ -167,7 +167,7 @@ public final class SessionManager {
                     if (worldIndex != null) {
                         PasteSession other = worldIndex.get(key);
                         if (other != null) {
-                            return PasteResult.fail("Ia ficar em cima da schematic de <yellow>" + Msg.esc(other.ownerName) + "</yellow>.");
+                            return PasteResult.fail("paste.overlap", "owner", other.ownerName);
                         }
                     }
                     Block b = world.getBlockAt(wx, wy, wz);
@@ -188,9 +188,7 @@ public final class SessionManager {
             }
         }
         if (n == 0) {
-            return PasteResult.fail(built > 0
-                    ? "Essa schematic já está toda construída aqui."
-                    : "Não tem espaço livre aqui pra colocar nada da schematic.");
+            return PasteResult.fail(built > 0 ? "paste.all-built" : "paste.no-space");
         }
 
         Map<Long, Integer> keyIndex = new HashMap<>(n * 2);
@@ -203,10 +201,9 @@ public final class SessionManager {
         for (Entity e : world.getNearbyEntities(area, SessionManager::isBlockingEntity)) {
             if (touches(e.getBoundingBox(), keySet)) {
                 if (e.equals(owner)) {
-                    return PasteResult.fail("Você está parado onde a schematic vai ficar. Saia da área "
-                            + "(ela cresce a partir do bloco clicado) ou gire com <yellow>/sch rotate</yellow>.");
+                    return PasteResult.fail("paste.self-inside");
                 }
-                return PasteResult.fail("Tem <yellow>" + Msg.esc(e.getName()) + "</yellow> no caminho da schematic.");
+                return PasteResult.fail("paste.entity", "entity", e.name());
             }
         }
 
@@ -223,7 +220,7 @@ public final class SessionManager {
             Journal.write(journalDir, session);
         } catch (IOException e) {
             plugin.getLogger().severe("Falha ao gravar backup da schematic de " + owner.getName() + ": " + e.getMessage());
-            return PasteResult.fail("Erro ao salvar o backup, então nada foi colocado. Avise a staff.");
+            return PasteResult.fail("paste.backup-failed");
         }
 
         Map<Long, PasteSession> idx = index.computeIfAbsent(world.getUID(), k -> new HashMap<>());
@@ -235,7 +232,7 @@ public final class SessionManager {
         plugin.actionLog().log("PASTE player=" + owner.getName() + " uuid=" + ownerId + " schem=" + s.name()
                 + " world=" + world.getName() + " at=" + anchor.getX() + "," + anchor.getY() + "," + anchor.getZ()
                 + " rot=" + t.degrees() + " mirror=" + t.mirror() + " blocks=" + n + " id=" + session.id);
-        return new PasteResult(null, n, built, blocked);
+        return new PasteResult(null, new Object[0], n, built, blocked);
     }
 
     private void startPlacing(PasteSession session) {
@@ -258,7 +255,7 @@ public final class SessionManager {
                     session.state = PasteSession.State.ACTIVE;
                     cancel();
                     Player p = Bukkit.getPlayer(session.owner);
-                    if (p != null) Msg.send(p, "<green>Schematic <yellow>" + Msg.esc(session.schematic) + "</yellow> colocada.</green>");
+                    if (p != null) plugin.lang().send(p, "paste.done", "name", session.schematic);
                 }
             }
         }.runTaskTimer(plugin, 1L, 1L);

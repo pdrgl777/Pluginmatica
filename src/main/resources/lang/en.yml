@@ -1,0 +1,160 @@
+# Pluginmatica — English
+# MiniMessage format (https://docs.advntr.dev/minimessage/format.html).
+# Placeholders like <name> are filled in by the plugin. To write a literal "<", use "\<".
+
+prefix: '<gold>[Pluginmatica]</gold> '
+
+lang:
+  name: 'English'
+  current: 'Current language: <yellow><language></yellow>.'
+  usage: 'Use <yellow>/sch language en</yellow> or <yellow>/sch language pt</yellow>.'
+  set: '<green>Language changed to <yellow><language></yellow>.</green>'
+
+word:
+  affirmative: 'yes'
+  negative: 'no'
+  none: 'none'
+  mirrored-suffix: ', mirrored'
+
+cmd:
+  unknown: '<red>Unknown command.</red>'
+  no-permission: '<red>You do not have permission.</red>'
+  players-only: 'This command is for players only.'
+
+help:
+  lines:
+    - '<gold><bold>Pluginmatica</bold></gold> <gray>— temporary schematics</gray>'
+    - '<yellow>/sch list</yellow> <gray>lists the schematics</gray>'
+    - '<yellow>/sch select \<name></yellow> <gray>picks one</gray>'
+    - '<yellow>/sch place</yellow> <gray>gives the item; right-click a block to place</gray>'
+    - '<yellow>/sch place here</yellow> <gray>places on top of the block you are looking at</gray>'
+    - '<yellow>/sch rotate [right|left]</yellow> <gray>rotates 90°</gray>'
+    - '<yellow>/sch mirror</yellow> <gray>mirrors</gray>'
+    - '<yellow>/sch undo</yellow> <gray>removes it and restores everything</gray>'
+    - '<yellow>/sch build [full|layer] [here]</yellow> <gray>shows what is left to build, in particles</gray>'
+    - '<yellow>/sch build off</yellow> <gray>leaves build mode</gray>'
+    - '<yellow>/sch layer [up|down|\<number>]</yellow> <gray>changes layer in layer mode</gray>'
+    - '<yellow>/sch info</yellow> <gray>whose schematic you are looking at</gray>'
+    - '<yellow>/sch language [en|pt]</yellow> <gray>changes the language</gray>'
+    - '<dark_gray>Commands also work in Portuguese (listar, selecionar, colocar, girar...).</dark_gray>'
+  admin:
+    - '<red>/sch reload</red> <gray>reloads config, languages and schematics</gray>'
+    - '<red>/sch zone add \<name> \<radius> | remove \<name> | list</red> <gray>forbidden zones</gray>'
+    - '<red>/sch restoreall</red> <gray>removes every placed schematic</gray>'
+
+reload:
+  done: '<green>Reloaded: <count> schematic(s).</green>'
+restoreall:
+  done: '<green><count> schematic(s) removed.</green>'
+
+schem:
+  reloaded: '<green>Schematic <yellow><name></yellow> (re)loaded: <size>, <blocks> blocks.</green>'
+  removed: '<yellow>Schematic <name> was removed from the folder.</yellow>'
+
+list:
+  empty: 'No schematics in the folder yet.'
+  header: 'Schematics (<count>) <gray>— click to select</gray>:'
+  hover: 'Select <name>'
+  entry: '<gray>-</gray> <name> <gray><size>, <blocks> blocks</gray>'
+  entry-selected: '<green>▶</green> <name> <gray><size>, <blocks> blocks</gray>'
+
+select:
+  usage: 'Use <yellow>/sch select \<name></yellow>.'
+  not-found: '<red>There is no schematic with that name.</red> See <yellow>/sch list</yellow>.'
+  done: 'Selected: <yellow><name></yellow> <gray>(<size>, <blocks> blocks)</gray>. Now use <yellow>/sch place</yellow> or <yellow>/sch build</yellow>.'
+  first: 'Pick a schematic first: <yellow>/sch list</yellow> and <yellow>/sch select \<name></yellow>.'
+  missing: '<red>The schematic <yellow><name></yellow> no longer exists.</red>'
+
+tool:
+  name: '<gold>Place Schematic</gold>'
+  lore:
+    - 'Right-click a block to place'
+    - 'the selected schematic there.'
+    - 'In build mode: moves the particles.'
+  already: 'You already have the item. Right-click a block with it.'
+  full: '<yellow>Inventory full.</yellow> Look at the block and use <yellow>/sch place here</yellow>.'
+  given: 'Done! Right-click a block with the <gold>Place Schematic</gold>. Or use <yellow>/sch place here</yellow> while looking at a block.'
+  click-block: '<yellow>Right-click a block</yellow>'
+
+place:
+  look: 'Look at a block (up to <range> blocks away).'
+
+rotate:
+  done: 'Rotation: <yellow><degrees>°</yellow>'
+mirror:
+  done: 'Mirrored: <yellow><state></yellow>'
+
+paste:
+  already-have: '<red>You already have a schematic placed. Use <yellow>/sch undo</yellow> first.</red>'
+  global-limit: '<red>The server has too many schematics placed right now. Try again later.</red>'
+  cooldown: '<red>Wait <yellow><seconds>s</yellow> before placing again.</red>'
+  too-many-blocks: '<red>This schematic has <blocks> blocks; the limit is <limit>.</red>'
+  height: '<red>The schematic does not fit in the world height here.</red>'
+  zone: '<red>This is too close to a protected area (<yellow><zone></yellow>).</red>'
+  player-near: '<red><yellow><player></yellow> is too close to the area.</red>'
+  overlap: '<red>It would overlap <yellow><owner></yellow>''s schematic.</red>'
+  all-built: '<green>This schematic is already fully built here.</green>'
+  no-space: '<red>There is no free space here to place anything from the schematic.</red>'
+  self-inside: '<red>You are standing where the schematic would go. Step out of the area (it grows from the clicked block) or rotate with <yellow>/sch rotate</yellow>.</red>'
+  entity: '<red>There is a <yellow><entity></yellow> in the way.</red>'
+  backup-failed: '<red>Could not save the backup, so nothing was placed. Tell the staff.</red>'
+  started: 'Placing <yellow><blocks></yellow> blocks of <yellow><name></yellow> (<degrees>°<mirrored>).'
+  done: '<green>Schematic <yellow><name></yellow> placed.</green>'
+  already-built-count: '<green><count> blocks were already built.</green>'
+  blocked-count: '<gold><count> blocks were skipped because the space was taken.</gold>'
+  previous-removed: '<gray>Your previous schematic was removed.</gray>'
+
+undo:
+  none: 'You have no schematic placed.'
+  done: '<green>Schematic removed, everything is back the way it was.</green>'
+
+protect:
+  bar: '<red>Part of <yellow><owner></yellow>''s schematic (only doors open)</red>'
+
+info:
+  session: 'Schematic <yellow><name></yellow> by <yellow><owner></yellow>, <blocks> blocks, placed <minutes> min ago.'
+  selection: 'Selected: <yellow><name></yellow>, rotation <degrees>°<mirrored>.'
+  not-placed: 'Nothing placed.'
+  placed-at: 'Placed at <x> <y> <z>.'
+
+build:
+  look: 'Look at a block (up to <range> blocks) or place it first with <yellow>/sch place</yellow> to mark the spot.'
+  started: 'Building <yellow><name></yellow> in <yellow><mode></yellow> mode from <x> <y> <z>. <gray>Texture = missing, <red>red</red> = wrong block, <gold>orange</gold> = wrong rotation. <yellow>/sch build off</yellow> to stop.</gray>'
+  mode-full: 'full'
+  mode-layer: 'layer'
+  anchor-moved: 'Particles moved to <x> <y> <z>.'
+  not-building: 'You are not in build mode.'
+  stopped: 'Build mode off.'
+  schematic-gone: '<red>The schematic you were building was removed from the folder.</red>'
+  complete: '<green><bold>Build complete!</bold> The schematic <yellow><name></yellow> matches.</green>'
+  bar-other-world: '<gray>The build is in another world.</gray>'
+  bar-ok: '<green>✔ <block></green>'
+  bar-needs: '<aqua>Missing: <white><block></white></aqua>'
+  bar-wrong: '<red>Wrong: <white><block></white> → needs <white><needs></white></red>'
+  bar-wrong-state: '<gold>Wrong rotation: <white><block></white></gold>'
+  bar-full: '<aqua>Missing <white><missing></white></aqua> <gray>·</gray> <red>wrong <white><wrong></white></red> <gray>(nearby)</gray>'
+  bar-layer: '<yellow>Layer <layer>/<total></yellow> <gray>·</gray> <aqua>missing <white><missing></white></aqua> <gray>·</gray> <red>wrong <white><wrong></white></red>'
+  bar-layer-changed: '<yellow>Layer <layer>/<total></yellow> <gray>(Y <y>)</gray>'
+  bar-layer-complete: '<green>✔ Layer <layer>/<total> complete!</green>'
+  bar-complete: '<green>✔ All built!</green>'
+
+layer:
+  usage: 'Use <yellow>/sch layer up</yellow>, <yellow>/sch layer down</yellow> or <yellow>/sch layer \<number></yellow>.'
+  only-layer-mode: 'This only works in layer mode: <yellow>/sch build layer</yellow>.'
+  tool-name: '<light_purple>Change Layer</light_purple>'
+  tool-lore:
+    - 'Right-click: up one layer'
+    - 'Left-click or sneaking: down'
+  tool-given: 'Use the <light_purple>Change Layer</light_purple> item to go up and down.'
+  tool-full: '<yellow>Inventory full</yellow>, no problem: use <yellow>/sch layer up</yellow> and <yellow>/sch layer down</yellow>.'
+
+zone:
+  usage-add: 'Use <yellow>/sch zone add \<name> \<radius></yellow> standing at the center of the zone.'
+  bad-radius: '<red>Invalid radius (must be between 1 and 10000).</red>'
+  added: '<green>Zone <yellow><name></yellow> created: radius <radius> around <x> <z> (all heights).</green>'
+  usage-remove: 'Use <yellow>/sch zone remove \<name></yellow>.'
+  removed: '<green>Zone removed.</green>'
+  not-found: '<red>Zone not found.</red>'
+  none: 'No forbidden zones.'
+  header: 'Forbidden zones:'
+  entry: '<gray>-</gray> <yellow><name></yellow> <gray><world> <x> <z>, radius <radius></gray>'

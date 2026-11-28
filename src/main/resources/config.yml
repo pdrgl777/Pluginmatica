@@ -2,6 +2,12 @@
 # Coloque arquivos .litematic (Litematica) ou .schem (WorldEdit / Sponge v2 e v3) na pasta plugins/Pluginmatica/schematics.
 # Eles são recarregados sozinhos quando o arquivo muda. Também dá pra usar /sch reload.
 
+# Idioma padrão / default language: auto | pt | en
+# "auto" usa o idioma do jogo de cada jogador (português se o jogo estiver em pt, senão inglês).
+# Cada jogador pode trocar com /sch idioma <pt|en> (ou /sch language <pt|en>).
+# Os textos ficam em lang/pt.yml e lang/en.yml e podem ser editados.
+default-language: auto
+
 limits:
   # Máximo de blocos (sem contar ar) que uma schematic pode ter pra ser colocada.
   max-blocks: 20000
@@ -21,6 +27,17 @@ limits:
 # Depois que o dono sai do servidor, quanto tempo até a schematic ser removida.
 # Se ele voltar antes, nada acontece.
 expire-after-quit-minutes: 15
+
+# Modo construir (/sch construir): mostra a schematic em partículas só pra quem está construindo.
+build:
+  # Até que distância do jogador as partículas aparecem.
+  radius: 32
+  # De quanto em quanto tempo (ticks) as partículas são atualizadas.
+  refresh-ticks: 10
+  # A partícula com a textura do bloco dura ~4s no cliente, então é reenviada menos vezes.
+  marker-refresh-ticks: 40
+  # Máximo de partículas por atualização, por jogador (as mais perto têm prioridade).
+  max-particles: 2000
 
 # Blocos que NUNCA são colocados (viram espaço vazio na schematic).
 # Blocos com inventário (baús etc.) sempre entram vazios, e água/lava em blocos "waterlogged" é removida.

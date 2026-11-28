@@ -1,9 +1,12 @@
 package io.github.pdrgl777.pluginmatica;
 
+import io.github.pdrgl777.pluginmatica.build.BuildManager;
 import io.github.pdrgl777.pluginmatica.command.SchCommand;
+import io.github.pdrgl777.pluginmatica.lang.Lang;
 import io.github.pdrgl777.pluginmatica.listener.PlayerListener;
 import io.github.pdrgl777.pluginmatica.listener.ProtectionListener;
 import io.github.pdrgl777.pluginmatica.paste.SessionManager;
+import io.github.pdrgl777.pluginmatica.paste.Transform;
 import io.github.pdrgl777.pluginmatica.player.PlayerActions;
 import io.github.pdrgl777.pluginmatica.schematic.SchematicRegistry;
 import io.github.pdrgl777.pluginmatica.util.ActionLog;
@@ -14,21 +17,25 @@ import org.bukkit.plugin.java.JavaPlugin;
 
 public final class PluginmaticaPlugin extends JavaPlugin {
     private PluginConfig cfg;
+    private Lang lang;
     private ActionLog actionLog;
     private ZoneManager zones;
     private SchematicRegistry registry;
     private SessionManager sessions;
     private PlayerActions actions;
+    private BuildManager build;
 
     @Override
     public void onEnable() {
         saveDefaultConfig();
         cfg = PluginConfig.from(getConfig(), getLogger());
+        lang = new Lang(this);
+        lang.load(cfg.language());
         actionLog = new ActionLog(getDataFolder().toPath().resolve("log.txt"), getLogger());
         zones = new ZoneManager(new File(getDataFolder(), "zones.yml"), getLogger());
         zones.load();
 
-        getLogger().info("Orientação dos blocos: " + io.github.pdrgl777.pluginmatica.paste.Transform.calibrateNow());
+        getLogger().info("Orientação dos blocos: " + Transform.calibrateNow());
 
         sessions = new SessionManager(this);
         // Antes de qualquer coisa: se o servidor caiu com schematic colocada, devolve o que tinha antes.
@@ -40,7 +47,9 @@ public final class PluginmaticaPlugin extends JavaPlugin {
         registry.startWatching();
 
         actions = new PlayerActions(this);
-        getServer().getPluginManager().registerEvents(new ProtectionListener(sessions), this);
+        build = new BuildManager(this);
+        build.startTask();
+        getServer().getPluginManager().registerEvents(new ProtectionListener(sessions, lang), this);
         getServer().getPluginManager().registerEvents(new PlayerListener(this), this);
 
         PluginCommand cmd = getCommand("sch");
@@ -53,6 +62,7 @@ public final class PluginmaticaPlugin extends JavaPlugin {
 
     @Override
     public void onDisable() {
+        if (build != null) build.stopTask();
         if (sessions != null) {
             sessions.stopExpiryTask();
             int n = sessions.restoreAll("servidor desligando");
@@ -65,13 +75,16 @@ public final class PluginmaticaPlugin extends JavaPlugin {
     public void reloadSettings() {
         reloadConfig();
         cfg = PluginConfig.from(getConfig(), getLogger());
+        lang.load(cfg.language());
         zones.load();
     }
 
     public PluginConfig cfg() { return cfg; }
+    public Lang lang() { return lang; }
     public ActionLog actionLog() { return actionLog; }
     public ZoneManager zones() { return zones; }
     public SchematicRegistry registry() { return registry; }
     public SessionManager sessions() { return sessions; }
     public PlayerActions actions() { return actions; }
+    public BuildManager build() { return build; }
 }

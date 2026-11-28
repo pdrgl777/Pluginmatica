@@ -1,0 +1,437 @@
+package io.github.pdrgl777.pluginmatica.build;
+
+import io.github.pdrgl777.pluginmatica.PluginConfig;
+import io.github.pdrgl777.pluginmatica.PluginmaticaPlugin;
+import io.github.pdrgl777.pluginmatica.lang.Lang;
+import io.github.pdrgl777.pluginmatica.paste.SessionManager;
+import io.github.pdrgl777.pluginmatica.paste.Transform;
+import io.github.pdrgl777.pluginmatica.player.PlayerActions;
+import io.github.pdrgl777.pluginmatica.schematic.Schematic;
+import io.github.pdrgl777.pluginmatica.util.BlockKey;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import net.kyori.adventure.text.Component;
+import org.bukkit.Bukkit;
+import org.bukkit.Color;
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
+import org.bukkit.Particle;
+import org.bukkit.World;
+import org.bukkit.block.Block;
+import org.bukkit.block.data.Bisected;
+import org.bukkit.block.data.BlockData;
+import org.bukkit.block.data.Directional;
+import org.bukkit.block.data.Orientable;
+import org.bukkit.block.data.Rotatable;
+import org.bukkit.block.data.type.Slab;
+import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.scheduler.BukkitTask;
+import org.bukkit.util.Vector;
+
+/**
+ * Modo construir: mostra a schematic em partículas, só pro próprio jogador, e compara com o mundo:
+ *  - falta colocar  -> partícula com a textura do bloco (Java) ou pontinho azul (Bedrock);
+ *  - bloco errado    -> pontinho vermelho;
+ *  - virado errado   -> pontinho laranja;
+ *  - certo           -> nada.
+ * Nenhum bloco é colocado no mundo, então não precisa de backup nem proteção.
+ * A action bar mostra o nome do bloco que você está mirando e o que precisa ali.
+ */
+public final class BuildManager {
+    public enum Mode { FULL, LAYER }
+
+    private enum Status { OK, MISSING, WRONG, WRONG_STATE }
+
+    private static final class View {
+        UUID worldId;
+        int ax, ay, az;
+        Mode mode;
+        int layer;
+        Boolean bedrock;
+        int missing, wrong;
+        Schematic cachedFor;
+        Transform cachedTransform;
+        BlockData[] palette;
+        boolean announcedComplete;
+    }
+
+    private record Mark(int x, int y, int z, Status status, BlockData target, double dist) {}
+
+    private static final Particle.DustOptions BLUE = new Particle.DustOptions(Color.fromRGB(80, 190, 255), 1.1f);
+    private static final Particle.DustOptions RED = new Particle.DustOptions(Color.fromRGB(255, 50, 50), 1.4f);
+    private static final Particle.DustOptions ORANGE = new Particle.DustOptions(Color.fromRGB(255, 160, 30), 1.3f);
+    private static final int TASK_PERIOD = 5;
+
+    private final PluginmaticaPlugin plugin;
+    private final NamespacedKey layerToolKey;
+    private final Map<UUID, View> views = new HashMap<>();
+    private BukkitTask task;
+    private long ticks;
+
+    public BuildManager(PluginmaticaPlugin plugin) {
+        this.plugin = plugin;
+        this.layerToolKey = new NamespacedKey(plugin, "layer_tool");
+    }
+
+    public boolean isBuilding(Player p) {
+        return views.containsKey(p.getUniqueId());
+    }
+
+    public Mode mode(Player p) {
+        View v = views.get(p.getUniqueId());
+        return v == null ? null : v.mode;
+    }
+
+    // ------------------------------------------------------------ começar / parar
+
+    public void start(Player p, Block anchor, Mode mode) {
+        Lang lang = plugin.lang();
+        PlayerActions.Selection sel = plugin.actions().selection(p);
+        Schematic s = plugin.registry().get(sel.schematic());
+        if (s == null) {
+            lang.send(p, sel.schematic() == null ? "select.first" : "select.missing", "name", String.valueOf(sel.schematic()));
+            return;
+        }
+        View existing = views.get(p.getUniqueId());
+        if (anchor == null && (existing == null || Bukkit.getWorld(existing.worldId) == null)) {
+            lang.send(p, "build.look", "range", plugin.cfg().placeHereRange());
+            return;
+        }
+        View v = views.computeIfAbsent(p.getUniqueId(), k -> new View());
+        if (anchor != null) setAnchor(v, anchor);
+        v.mode = mode;
+        v.layer = Math.max(0, Math.min(v.layer, s.height() - 1));
+        v.announcedComplete = false;
+        sel.setLastAnchor(Bukkit.getWorld(v.worldId).getBlockAt(v.ax, v.ay, v.az));
+        String modeName = lang.raw(p, mode == Mode.FULL ? "build.mode-full" : "build.mode-layer");
+        lang.send(p, "build.started", "name", s.name(), "mode", modeName, "x", v.ax, "y", v.ay, "z", v.az);
+        if (mode == Mode.LAYER) giveLayerTool(p);
+        else removeLayerTools(p);
+        render(p, v, true);
+    }
+
+    public void moveAnchor(Player p, Block anchor) {
+        View v = views.get(p.getUniqueId());
+        if (v == null) return;
+        setAnchor(v, anchor);
+        v.announcedComplete = false;
+        plugin.actions().selection(p).setLastAnchor(anchor);
+        plugin.lang().send(p, "build.anchor-moved", "x", v.ax, "y", v.ay, "z", v.az);
+        render(p, v, true);
+    }
+
+    private static void setAnchor(View v, Block anchor) {
+        v.worldId = anchor.getWorld().getUID();
+        v.ax = anchor.getX();
+        v.ay = anchor.getY();
+        v.az = anchor.getZ();
+    }
+
+    public void stop(Player p, boolean notify) {
+        if (views.remove(p.getUniqueId()) == null) {
+            if (notify) plugin.lang().send(p, "build.not-building");
+            return;
+        }
+        removeLayerTools(p);
+        if (notify) plugin.lang().send(p, "build.stopped");
+    }
+
+    public void forget(UUID player) {
+        views.remove(player);
+    }
+
+    /** Re-desenha na hora (ex.: depois de girar/espelhar). */
+    public void refresh(Player p) {
+        View v = views.get(p.getUniqueId());
+        if (v != null) {
+            v.announcedComplete = false;
+            render(p, v, true);
+        }
+    }
+
+    // ------------------------------------------------------------ camadas
+
+    public void changeLayer(Player p, int delta) {
+        View v = views.get(p.getUniqueId());
+        if (v == null || v.mode != Mode.LAYER) {
+            plugin.lang().send(p, "layer.only-layer-mode");
+            return;
+        }
+        Schematic s = plugin.registry().get(plugin.actions().selection(p).schematic());
+        if (s == null) return;
+        v.layer = Math.max(0, Math.min(s.height() - 1, v.layer + delta));
+        v.announcedComplete = false;
+        plugin.lang().bar(p, "build.bar-layer-changed", "layer", v.layer + 1, "total", s.height(), "y", v.ay + v.layer);
+        render(p, v, true);
+    }
+
+    public void setLayer(Player p, int oneBased) {
+        View v = views.get(p.getUniqueId());
+        if (v == null || v.mode != Mode.LAYER) {
+            plugin.lang().send(p, "layer.only-layer-mode");
+            return;
+        }
+        v.layer = oneBased - 1;
+        changeLayer(p, 0);
+    }
+
+    public boolean isLayerTool(ItemStack item) {
+        return PlayerActions.hasTag(item, layerToolKey);
+    }
+
+    private void giveLayerTool(Player p) {
+        for (ItemStack it : p.getInventory().getContents()) {
+            if (isLayerTool(it)) return;
+        }
+        ItemStack tool = PlayerActions.taggedItem(plugin, p, Material.AMETHYST_SHARD, layerToolKey, "layer.tool-name", "layer.tool-lore");
+        if (p.getInventory().addItem(tool).isEmpty()) {
+            plugin.lang().send(p, "layer.tool-given");
+        } else {
+            plugin.lang().send(p, "layer.tool-full");
+        }
+    }
+
+    private void removeLayerTools(Player p) {
+        ItemStack[] contents = p.getInventory().getContents();
+        for (int i = 0; i < contents.length; i++) {
+            if (isLayerTool(contents[i])) p.getInventory().setItem(i, null);
+        }
+    }
+
+    // ------------------------------------------------------------ loop
+
+    public void startTask() {
+        task = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, TASK_PERIOD, TASK_PERIOD);
+    }
+
+    public void stopTask() {
+        if (task != null) task.cancel();
+    }
+
+    private void tick() {
+        if (views.isEmpty()) return;
+        ticks += TASK_PERIOD;
+        PluginConfig cfg = plugin.cfg();
+        boolean refresh = ticks % cfg.buildRefreshTicks() < TASK_PERIOD;
+        boolean markers = ticks % cfg.buildMarkerTicks() < TASK_PERIOD;
+        for (Map.Entry<UUID, View> e : new ArrayList<>(views.entrySet())) {
+            Player p = Bukkit.getPlayer(e.getKey());
+            if (p == null) {
+                views.remove(e.getKey());
+                continue;
+            }
+            View v = e.getValue();
+            if (refresh) render(p, v, markers);
+            actionBar(p, v);
+        }
+    }
+
+    /** Prepara a schematic/transformação atual (cache) ou devolve null se a schematic sumiu. */
+    private Schematic prepare(Player p, View v) {
+        PlayerActions.Selection sel = plugin.actions().selection(p);
+        Schematic s = plugin.registry().get(sel.schematic());
+        if (s == null) {
+            stop(p, false);
+            plugin.lang().send(p, "build.schematic-gone");
+            return null;
+        }
+        Transform t = sel.transform();
+        if (v.cachedFor != s || !t.equals(v.cachedTransform)) {
+            v.palette = t.apply(s.palette());
+            v.cachedFor = s;
+            v.cachedTransform = t;
+            v.layer = Math.max(0, Math.min(v.layer, s.height() - 1));
+        }
+        return s;
+    }
+
+    private void render(Player p, View v, boolean markers) {
+        Schematic s = prepare(p, v);
+        if (s == null) return;
+        World world = p.getWorld();
+        if (!world.getUID().equals(v.worldId)) return;
+        if (v.bedrock == null) v.bedrock = isBedrock(p);
+
+        PluginConfig cfg = plugin.cfg();
+        Transform t = v.cachedTransform;
+        int w = s.width(), h = s.height(), l = s.length();
+        int[] cells = s.blocks();
+        Location loc = p.getLocation();
+        double px = loc.getX(), py = loc.getY(), pz = loc.getZ();
+        double radius2 = (double) cfg.buildRadius() * cfg.buildRadius();
+        boolean layerMode = v.mode == Mode.LAYER;
+        int y0 = layerMode ? v.layer : 0;
+        int y1 = layerMode ? v.layer : h - 1;
+
+        List<Mark> marks = new ArrayList<>();
+        Set<Long> missingKeys = new HashSet<>();
+        int missing = 0, wrong = 0;
+        for (int y = y0; y <= y1; y++) {
+            for (int z = 0; z < l; z++) {
+                for (int x = 0; x < w; x++) {
+                    BlockData target = v.palette[cells[x + z * w + y * w * l]];
+                    if (target == null) continue;
+                    int wx = v.ax + t.tx(x, z), wy = v.ay + y, wz = v.az + t.tz(x, z);
+                    double dx = wx + 0.5 - px, dy = wy + 0.5 - py, dz = wz + 0.5 - pz;
+                    double d2 = dx * dx + dy * dy + dz * dz;
+                    // No modo camada conta a camada inteira; no completo só o que está perto (desempenho).
+                    if (d2 > radius2 && !layerMode) continue;
+                    if (wy < world.getMinHeight() || wy >= world.getMaxHeight()) continue;
+                    if (!world.isChunkLoaded(wx >> 4, wz >> 4)) continue;
+                    Status st = classify(world.getBlockAt(wx, wy, wz), target);
+                    if (st == Status.OK) continue;
+                    if (st == Status.MISSING) {
+                        missing++;
+                        missingKeys.add(BlockKey.of(wx, wy, wz));
+                    } else {
+                        wrong++;
+                    }
+                    if (d2 <= radius2) marks.add(new Mark(wx, wy, wz, st, target, d2));
+                }
+            }
+        }
+        v.missing = missing;
+        v.wrong = wrong;
+
+        // No modo completo, bloco que falta e está todo cercado por outros que faltam não aparece (fica escondido mesmo).
+        if (!layerMode) {
+            marks.removeIf(m -> m.status == Status.MISSING && surrounded(m, missingKeys));
+        }
+        if (marks.size() > cfg.buildMaxParticles()) {
+            marks.sort(Comparator.comparingDouble(Mark::dist));
+            marks = marks.subList(0, cfg.buildMaxParticles());
+        }
+        for (Mark m : marks) {
+            double cx = m.x + 0.5, cy = m.y + 0.5, cz = m.z + 0.5;
+            switch (m.status) {
+                case MISSING -> {
+                    if (v.bedrock) {
+                        p.spawnParticle(Particle.DUST, cx, cy, cz, 1, 0, 0, 0, 0, BLUE);
+                    } else if (markers) {
+                        p.spawnParticle(Particle.BLOCK_MARKER, cx, cy, cz, 1, 0, 0, 0, 0, m.target);
+                    }
+                }
+                case WRONG -> p.spawnParticle(Particle.DUST, cx, cy, cz, 2, 0.2, 0.2, 0.2, 0, RED);
+                case WRONG_STATE -> p.spawnParticle(Particle.DUST, cx, cy, cz, 2, 0.2, 0.2, 0.2, 0, ORANGE);
+                default -> { }
+            }
+        }
+    }
+
+    private static boolean surrounded(Mark m, Set<Long> missing) {
+        return missing.contains(BlockKey.of(m.x + 1, m.y, m.z)) && missing.contains(BlockKey.of(m.x - 1, m.y, m.z))
+                && missing.contains(BlockKey.of(m.x, m.y + 1, m.z)) && missing.contains(BlockKey.of(m.x, m.y - 1, m.z))
+                && missing.contains(BlockKey.of(m.x, m.y, m.z + 1)) && missing.contains(BlockKey.of(m.x, m.y, m.z - 1));
+    }
+
+    // ------------------------------------------------------------ action bar
+
+    private void actionBar(Player p, View v) {
+        Schematic s = prepare(p, v);
+        if (s == null) return;
+        Lang lang = plugin.lang();
+        World world = p.getWorld();
+        if (!world.getUID().equals(v.worldId)) {
+            lang.bar(p, "build.bar-other-world");
+            return;
+        }
+        // Anda pela linha de visão até achar um bloco da schematic ou um bloco sólido.
+        Location eye = p.getEyeLocation();
+        Vector dir = eye.getDirection();
+        long last = Long.MIN_VALUE;
+        for (double d = 0; d <= 12; d += 0.2) {
+            int bx = (int) Math.floor(eye.getX() + dir.getX() * d);
+            int by = (int) Math.floor(eye.getY() + dir.getY() * d);
+            int bz = (int) Math.floor(eye.getZ() + dir.getZ() * d);
+            long key = BlockKey.of(bx, by, bz);
+            if (key == last) continue;
+            last = key;
+            if (by < world.getMinHeight() || by >= world.getMaxHeight()) break;
+            Block b = world.getBlockAt(bx, by, bz);
+            BlockData target = targetAt(v, s, bx, by, bz);
+            if (target != null) {
+                Component need = blockName(target.getMaterial());
+                switch (classify(b, target)) {
+                    case OK -> lang.bar(p, "build.bar-ok", "block", need);
+                    case MISSING -> lang.bar(p, "build.bar-needs", "block", need);
+                    case WRONG -> lang.bar(p, "build.bar-wrong", "block", blockName(b.getType()), "needs", need);
+                    case WRONG_STATE -> lang.bar(p, "build.bar-wrong-state", "block", need);
+                }
+                return;
+            }
+            if (!SessionManager.isFreeSpace(b)) break;
+        }
+        if (v.missing == 0 && v.wrong == 0) {
+            if (v.mode == Mode.LAYER) {
+                lang.bar(p, "build.bar-layer-complete", "layer", v.layer + 1, "total", s.height());
+            } else {
+                lang.bar(p, "build.bar-complete");
+                if (!v.announcedComplete) {
+                    v.announcedComplete = true;
+                    lang.send(p, "build.complete", "name", s.name());
+                }
+            }
+        } else if (v.mode == Mode.LAYER) {
+            lang.bar(p, "build.bar-layer", "layer", v.layer + 1, "total", s.height(), "missing", v.missing, "wrong", v.wrong);
+        } else {
+            lang.bar(p, "build.bar-full", "missing", v.missing, "wrong", v.wrong);
+        }
+    }
+
+    /** Bloco da schematic naquela posição do mundo (null se fora dela, ar, ou fora da camada atual). */
+    private static BlockData targetAt(View v, Schematic s, int wx, int wy, int wz) {
+        int y = wy - v.ay;
+        if (y < 0 || y >= s.height()) return null;
+        if (v.mode == Mode.LAYER && y != v.layer) return null;
+        int[] xz = v.cachedTransform.inverse(wx - v.ax, wz - v.az);
+        int x = xz[0], z = xz[1];
+        if (x < 0 || x >= s.width() || z < 0 || z >= s.length()) return null;
+        return v.palette[s.blocks()[x + z * s.width() + y * s.width() * s.length()]];
+    }
+
+    private static Component blockName(Material m) {
+        // Nome traduzido pelo próprio jogo, no idioma do cliente (Java e Bedrock).
+        return Component.translatable(m.translationKey());
+    }
+
+    // ------------------------------------------------------------ comparação
+
+    private static Status classify(Block b, BlockData target) {
+        BlockData cur = b.getBlockData();
+        if (cur.getMaterial() == target.getMaterial()) {
+            return sameOrientation(cur, target) ? Status.OK : Status.WRONG_STATE;
+        }
+        return SessionManager.isFreeSpace(b) ? Status.MISSING : Status.WRONG;
+    }
+
+    /** Só compara o que o jogador controla ao colocar (pra onde vira, metade de cima/baixo, eixo). */
+    private static boolean sameOrientation(BlockData a, BlockData b) {
+        if (a instanceof Directional da && b instanceof Directional db && da.getFacing() != db.getFacing()) return false;
+        if (a instanceof Rotatable ra && b instanceof Rotatable rb && ra.getRotation() != rb.getRotation()) return false;
+        if (a instanceof Orientable oa && b instanceof Orientable ob && oa.getAxis() != ob.getAxis()) return false;
+        if (a instanceof Slab sa && b instanceof Slab sb && sa.getType() != sb.getType()) return false;
+        if (a instanceof Bisected ba && b instanceof Bisected bb && ba.getHalf() != bb.getHalf()) return false;
+        return true;
+    }
+
+    // ------------------------------------------------------------ Bedrock
+
+    /** Jogador do Bedrock (via Floodgate) não vê a partícula com textura de bloco; usa pontinhos coloridos. */
+    private static boolean isBedrock(Player p) {
+        try {
+            Class<?> api = Class.forName("org.geysermc.floodgate.api.FloodgateApi");
+            Object instance = api.getMethod("getInstance").invoke(null);
+            return (boolean) api.getMethod("isFloodgatePlayer", UUID.class).invoke(instance, p.getUniqueId());
+        } catch (ReflectiveOperationException | LinkageError e) {
+            return false;
+        }
+    }
+}

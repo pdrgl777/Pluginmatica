@@ -64,6 +64,20 @@ class GeometryTest {
     }
 
     @Test
+    void inverseUndoesEveryTransform() {
+        for (int rot = 0; rot < 4; rot++) {
+            for (boolean mirror : new boolean[] {false, true}) {
+                Transform t = new Transform(rot, mirror);
+                for (int x = 0; x < 6; x++) {
+                    for (int z = 0; z < 4; z++) {
+                        assertArrayEquals(new int[] {x, z}, t.inverse(t.tx(x, z), t.tz(x, z)), t + " em " + x + "," + z);
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
     void fourRotationsComeBackToTheStart() {
         Transform t = Transform.NONE;
         for (int i = 0; i < 4; i++) t = t.rotated(1);

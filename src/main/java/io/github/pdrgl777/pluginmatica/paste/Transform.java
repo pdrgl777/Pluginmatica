@@ -55,6 +55,18 @@ public record Transform(int rotation, boolean mirror) {
         };
     }
 
+    /** Caminho inverso: posição relativa ao bloco clicado -> {x, z} dentro da schematic. */
+    public int[] inverse(int dx, int dz) {
+        int mx, z;
+        switch (rotation) {
+            case 1 -> { mx = dz; z = -dx; }
+            case 2 -> { mx = -dx; z = -dz; }
+            case 3 -> { mx = -dz; z = dx; }
+            default -> { mx = dx; z = dz; }
+        }
+        return new int[] {mirror ? -mx : mx, z};
+    }
+
     /** {minX, minZ, maxX, maxZ} da área ocupada, relativo ao bloco clicado. */
     public int[] bounds(int w, int l) {
         int minX = Integer.MAX_VALUE, minZ = Integer.MAX_VALUE, maxX = Integer.MIN_VALUE, maxZ = Integer.MIN_VALUE;

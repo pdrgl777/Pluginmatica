@@ -1,26 +1,31 @@
 package io.github.pdrgl777.pluginmatica.command;
 
 import io.github.pdrgl777.pluginmatica.PluginmaticaPlugin;
+import io.github.pdrgl777.pluginmatica.build.BuildManager;
+import io.github.pdrgl777.pluginmatica.command.Words.Sub;
+import io.github.pdrgl777.pluginmatica.lang.Lang;
 import io.github.pdrgl777.pluginmatica.paste.PasteSession;
 import io.github.pdrgl777.pluginmatica.player.PlayerActions;
 import io.github.pdrgl777.pluginmatica.schematic.Schematic;
-import io.github.pdrgl777.pluginmatica.util.Msg;
 import io.github.pdrgl777.pluginmatica.zone.ZoneManager;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.stream.Stream;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.event.ClickEvent;
+import net.kyori.adventure.text.event.HoverEvent;
+import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Location;
 import org.bukkit.block.Block;
+import org.bukkit.block.BlockFace;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.TabExecutor;
 import org.bukkit.entity.Player;
 
+/** /sch — aceita os subcomandos em português e em inglês (ex.: /sch girar = /sch rotate). */
 public final class SchCommand implements TabExecutor {
-    private static final List<String> SUBS = List.of("help", "list", "select", "place", "rotate", "mirror", "undo", "info");
-    private static final List<String> ADMIN_SUBS = List.of("reload", "zone", "restoreall");
-
     private final PluginmaticaPlugin plugin;
 
     public SchCommand(PluginmaticaPlugin plugin) {
@@ -29,205 +34,303 @@ public final class SchCommand implements TabExecutor {
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
-        String sub = args.length == 0 ? "help" : args[0].toLowerCase(Locale.ROOT);
-        if (ADMIN_SUBS.contains(sub)) {
+        Lang lang = plugin.lang();
+        Sub sub = args.length == 0 ? Sub.HELP : Sub.parse(args[0]);
+        if (sub == null) {
+            lang.send(sender, "cmd.unknown");
+            sub = Sub.HELP;
+        }
+        if (sub.admin) {
             if (!sender.hasPermission("pluginmatica.admin")) {
-                Msg.send(sender, "<red>Sem permissão.</red>");
+                lang.send(sender, "cmd.no-permission");
                 return true;
             }
             switch (sub) {
-                case "reload" -> reload(sender);
-                case "zone" -> zone(sender, args);
-                case "restoreall" -> {
+                case RELOAD -> {
+                    plugin.reloadSettings();
+                    plugin.registry().loadAll(n -> lang.send(sender, "reload.done", "count", n));
+                }
+                case ZONE -> zone(sender, args);
+                case RESTOREALL -> {
                     int n = plugin.sessions().restoreAll("restoreall por " + sender.getName());
-                    Msg.send(sender, "<green>" + n + " schematic(s) removida(s).</green>");
+                    lang.send(sender, "restoreall.done", "count", n);
                 }
                 default -> { }
             }
             return true;
         }
+        if (sub == Sub.HELP) {
+            help(sender);
+            return true;
+        }
         if (!(sender instanceof Player p)) {
-            Msg.send(sender, "Esse comando é só pra jogadores.");
+            lang.send(sender, "cmd.players-only");
             return true;
         }
         if (!p.hasPermission("pluginmatica.use")) {
-            Msg.send(p, "<red>Sem permissão.</red>");
+            lang.send(p, "cmd.no-permission");
             return true;
         }
         PlayerActions actions = plugin.actions();
+        BuildManager build = plugin.build();
         switch (sub) {
-            case "list" -> list(p);
-            case "select" -> select(p, args);
-            case "place" -> {
-                if (args.length >= 2 && (args[1].equalsIgnoreCase("aqui") || args[1].equalsIgnoreCase("here"))) {
-                    Block target = p.getTargetBlockExact(plugin.cfg().placeHereRange());
-                    if (target == null) {
-                        Msg.send(p, "Olhe pra um bloco (até " + plugin.cfg().placeHereRange() + " blocos de distância).");
-                    } else {
-                        actions.paste(p, target.getRelative(org.bukkit.block.BlockFace.UP));
-                    }
+            case LIST -> list(p);
+            case SELECT -> select(p, args);
+            case PLACE -> {
+                if (args.length >= 2 && Words.is(args[1], Words.HERE)) {
+                    Block anchor = lookedAt(p);
+                    if (anchor == null) lang.send(p, "place.look", "range", plugin.cfg().placeHereRange());
+                    else actions.paste(p, anchor);
                 } else {
                     actions.giveTool(p);
                 }
             }
-            case "rotate" -> {
-                boolean left = args.length >= 2 && (args[1].equalsIgnoreCase("esquerda") || args[1].equalsIgnoreCase("left"));
+            case ROTATE -> {
+                boolean left = args.length >= 2 && Words.is(args[1], Words.LEFT);
                 PlayerActions.Selection sel = actions.selection(p);
                 sel.setTransform(sel.transform().rotated(left ? -1 : 1));
-                Msg.send(p, "Rotação: <yellow>" + sel.transform().degrees() + "°</yellow>");
+                lang.send(p, "rotate.done", "degrees", sel.transform().degrees());
                 actions.refresh(p);
+                build.refresh(p);
             }
-            case "mirror" -> {
+            case MIRROR -> {
                 PlayerActions.Selection sel = actions.selection(p);
                 sel.setTransform(sel.transform().mirrored());
-                Msg.send(p, "Espelhada: <yellow>" + (sel.transform().mirror() ? "sim" : "não") + "</yellow>");
+                lang.send(p, "mirror.done", "state", lang.raw(p, sel.transform().mirror() ? "word.affirmative" : "word.negative"));
                 actions.refresh(p);
+                build.refresh(p);
             }
-            case "undo" -> actions.undo(p);
-            case "info" -> info(p);
+            case UNDO -> actions.undo(p);
+            case INFO -> info(p);
+            case BUILD -> build(p, args);
+            case LAYER -> layer(p, args);
+            case LANGUAGE -> language(p, args);
             default -> help(p);
         }
         return true;
     }
 
+    /** Bloco em cima do que o jogador está olhando, ou null. */
+    private Block lookedAt(Player p) {
+        Block target = p.getTargetBlockExact(plugin.cfg().placeHereRange());
+        return target == null ? null : target.getRelative(BlockFace.UP);
+    }
+
     private void help(CommandSender s) {
-        Msg.raw(s, "<gold><bold>Pluginmatica</bold></gold> <gray>— schematics temporárias</gray>");
-        Msg.raw(s, "<yellow>/sch list</yellow> <gray>lista as schematics</gray>");
-        Msg.raw(s, "<yellow>/sch select <nome></yellow> <gray>escolhe uma</gray>");
-        Msg.raw(s, "<yellow>/sch place</yellow> <gray>dá o item; clique num bloco pra colocar</gray>");
-        Msg.raw(s, "<yellow>/sch place aqui</yellow> <gray>coloca em cima do bloco que você está olhando</gray>");
-        Msg.raw(s, "<yellow>/sch rotate [direita|esquerda]</yellow> <gray>gira 90°</gray>");
-        Msg.raw(s, "<yellow>/sch mirror</yellow> <gray>espelha</gray>");
-        Msg.raw(s, "<yellow>/sch undo</yellow> <gray>remove e volta tudo como era</gray>");
-        Msg.raw(s, "<yellow>/sch info</yellow> <gray>de quem é a schematic que você está olhando</gray>");
+        Lang lang = plugin.lang();
+        for (String line : lang.rawList(s, "help.lines")) s.sendMessage(Lang.format(line));
         if (s.hasPermission("pluginmatica.admin")) {
-            Msg.raw(s, "<red>/sch reload</red> <gray>recarrega config e schematics</gray>");
-            Msg.raw(s, "<red>/sch zone add <nome> <raio> | remove <nome> | list</red> <gray>zonas proibidas</gray>");
-            Msg.raw(s, "<red>/sch restoreall</red> <gray>remove todas as schematics colocadas</gray>");
+            for (String line : lang.rawList(s, "help.admin")) s.sendMessage(Lang.format(line));
         }
     }
 
     private void list(Player p) {
+        Lang lang = plugin.lang();
         var names = plugin.registry().names();
         if (names.isEmpty()) {
-            Msg.send(p, "Nenhuma schematic na pasta ainda.");
+            lang.send(p, "list.empty");
             return;
         }
-        Msg.send(p, "Schematics (" + names.size() + ") <gray>— clique pra selecionar</gray>:");
+        lang.send(p, "list.header", "count", names.size());
         String selected = plugin.actions().selection(p).schematic();
+        String selectCmd = Sub.SELECT.name(lang.code(p));
         for (String name : names) {
             Schematic s = plugin.registry().get(name);
-            String mark = name.equals(selected) ? "<green>▶ </green>" : "<gray>- </gray>";
-            Msg.raw(p, mark + "<click:run_command:'/sch select " + name + "'><hover:show_text:'Selecionar " + name
-                    + "'><yellow>" + name + "</yellow></hover></click> <gray>" + s.dimensions() + ", " + s.nonAir() + " blocos</gray>");
+            Component nameC = Component.text(name, NamedTextColor.YELLOW)
+                    .clickEvent(ClickEvent.runCommand("/sch " + selectCmd + " " + name))
+                    .hoverEvent(HoverEvent.showText(lang.get(p, "list.hover", "name", name)));
+            lang.line(p, name.equals(selected) ? "list.entry-selected" : "list.entry",
+                    "name", nameC, "size", s.dimensions(), "blocks", s.nonAir());
         }
     }
 
     private void select(Player p, String[] args) {
+        Lang lang = plugin.lang();
         if (args.length < 2) {
-            Msg.send(p, "Use <yellow>/sch select <nome></yellow>.");
+            lang.send(p, "select.usage");
             return;
         }
         Schematic s = plugin.registry().get(args[1]);
         if (s == null) {
-            Msg.send(p, "<red>Não existe schematic com esse nome.</red> Veja <yellow>/sch list</yellow>.");
+            lang.send(p, "select.not-found");
             return;
         }
         plugin.actions().selection(p).setSchematic(s.name());
-        Msg.send(p, "Selecionada: <yellow>" + s.name() + "</yellow> <gray>(" + s.dimensions() + ", " + s.nonAir()
-                + " blocos)</gray>. Agora use <yellow>/sch place</yellow>.");
+        lang.send(p, "select.done", "name", s.name(), "size", s.dimensions(), "blocks", s.nonAir());
+        plugin.build().refresh(p);
     }
 
     private void info(Player p) {
+        Lang lang = plugin.lang();
         Block target = p.getTargetBlockExact(10);
         PasteSession s = target == null ? null : plugin.sessions().sessionAt(target);
         if (s != null) {
             long min = (System.currentTimeMillis() - s.createdAt()) / 60_000;
-            Msg.send(p, "Schematic <yellow>" + Msg.esc(s.schematic()) + "</yellow> de <yellow>" + Msg.esc(s.ownerName())
-                    + "</yellow>, " + s.size() + " blocos, colocada há " + min + " min.");
+            lang.send(p, "info.session", "name", s.schematic(), "owner", s.ownerName(), "blocks", s.size(), "minutes", min);
             return;
         }
         PlayerActions.Selection sel = plugin.actions().selection(p);
         PasteSession own = plugin.sessions().sessionOf(p.getUniqueId());
-        Msg.send(p, "Selecionada: <yellow>" + (sel.schematic() == null ? "nenhuma" : sel.schematic()) + "</yellow>, rotação "
-                + sel.transform().degrees() + "°" + (sel.transform().mirror() ? ", espelhada" : "")
-                + (own == null ? ". Nada colocado." : ". Colocada em " + own.anchorX() + " " + own.anchorY() + " " + own.anchorZ() + "."));
+        lang.send(p, "info.selection",
+                "name", sel.schematic() == null ? lang.raw(p, "word.none") : sel.schematic(),
+                "degrees", sel.transform().degrees(),
+                "mirrored", sel.transform().mirror() ? lang.raw(p, "word.mirrored-suffix") : "");
+        if (own == null) lang.send(p, "info.not-placed");
+        else lang.send(p, "info.placed-at", "x", own.anchorX(), "y", own.anchorY(), "z", own.anchorZ());
     }
 
-    private void reload(CommandSender sender) {
-        plugin.reloadSettings();
-        plugin.registry().loadAll(n -> Msg.send(sender, "<green>Recarregado: " + n + " schematic(s).</green>"));
+    private void build(Player p, String[] args) {
+        BuildManager build = plugin.build();
+        BuildManager.Mode mode = null;
+        boolean here = false;
+        for (int i = 1; i < args.length; i++) {
+            if (Words.is(args[i], Words.OFF)) {
+                build.stop(p, true);
+                return;
+            }
+            if (Words.is(args[i], Words.FULL)) mode = BuildManager.Mode.FULL;
+            else if (Words.is(args[i], Words.LAYER)) mode = BuildManager.Mode.LAYER;
+            else if (Words.is(args[i], Words.HERE)) here = true;
+        }
+        boolean building = build.isBuilding(p);
+        if (building && mode == null && !here) {
+            build.stop(p, true); // /sch construir de novo = desliga
+            return;
+        }
+        if (mode == null) mode = building ? build.mode(p) : BuildManager.Mode.FULL;
+        Block anchor = null;
+        if (here) {
+            anchor = lookedAt(p);
+            if (anchor == null) {
+                plugin.lang().send(p, "build.look", "range", plugin.cfg().placeHereRange());
+                return;
+            }
+        } else if (!building) {
+            // Usa o lugar onde ele colou por último; se nunca colou, o bloco que está olhando.
+            anchor = plugin.actions().selection(p).lastAnchor();
+            if (anchor == null) anchor = lookedAt(p);
+            if (anchor == null) {
+                plugin.lang().send(p, "build.look", "range", plugin.cfg().placeHereRange());
+                return;
+            }
+        }
+        build.start(p, anchor, mode);
+    }
+
+    private void layer(Player p, String[] args) {
+        BuildManager build = plugin.build();
+        if (args.length < 2) {
+            plugin.lang().send(p, "layer.usage");
+            return;
+        }
+        if (Words.is(args[1], Words.UP)) {
+            build.changeLayer(p, 1);
+        } else if (Words.is(args[1], Words.DOWN)) {
+            build.changeLayer(p, -1);
+        } else {
+            try {
+                build.setLayer(p, Integer.parseInt(args[1]));
+            } catch (NumberFormatException e) {
+                plugin.lang().send(p, "layer.usage");
+            }
+        }
+    }
+
+    private void language(Player p, String[] args) {
+        Lang lang = plugin.lang();
+        if (args.length < 2) {
+            lang.send(p, "lang.current", "language", lang.raw(p, "lang.name"));
+            lang.send(p, "lang.usage");
+            return;
+        }
+        String code = Lang.parseCode(args[1]);
+        if (code == null) {
+            lang.send(p, "lang.usage");
+            return;
+        }
+        lang.set(p, code);
+        lang.send(p, "lang.set", "language", lang.raw(code, "lang.name"));
     }
 
     private void zone(CommandSender sender, String[] args) {
-        String action = args.length >= 2 ? args[1].toLowerCase(Locale.ROOT) : "list";
+        Lang lang = plugin.lang();
         ZoneManager zones = plugin.zones();
-        switch (action) {
-            case "add" -> {
-                if (!(sender instanceof Player p) || args.length < 4) {
-                    Msg.send(sender, "Use <yellow>/sch zone add <nome> <raio></yellow> parado no centro da zona.");
-                    return;
-                }
-                int radius;
-                try {
-                    radius = Integer.parseInt(args[3]);
-                } catch (NumberFormatException e) {
-                    Msg.send(sender, "<red>Raio inválido.</red>");
-                    return;
-                }
-                if (radius < 1 || radius > 10_000) {
-                    Msg.send(sender, "<red>Raio tem que ser entre 1 e 10000.</red>");
-                    return;
-                }
-                String name = ZoneManager.normalize(args[2]);
-                Location l = p.getLocation();
-                zones.add(new ZoneManager.Zone(name, l.getWorld().getName(), l.getBlockX(), l.getBlockZ(), radius));
-                Msg.send(sender, "<green>Zona <yellow>" + name + "</yellow> criada: raio " + radius + " em volta de "
-                        + l.getBlockX() + " " + l.getBlockZ() + " (todas as alturas).</green>");
+        if (args.length >= 2 && Words.is(args[1], Words.ADD)) {
+            if (!(sender instanceof Player p) || args.length < 4) {
+                lang.send(sender, "zone.usage-add");
+                return;
             }
-            case "remove" -> {
-                if (args.length < 3) {
-                    Msg.send(sender, "Use <yellow>/sch zone remove <nome></yellow>.");
-                    return;
-                }
-                Msg.send(sender, zones.remove(args[2]) ? "<green>Zona removida.</green>" : "<red>Zona não encontrada.</red>");
+            int radius;
+            try {
+                radius = Integer.parseInt(args[3]);
+            } catch (NumberFormatException e) {
+                lang.send(sender, "zone.bad-radius");
+                return;
             }
-            default -> {
-                var all = zones.all();
-                if (all.isEmpty()) {
-                    Msg.send(sender, "Nenhuma zona proibida.");
-                    return;
-                }
-                Msg.send(sender, "Zonas proibidas:");
-                for (ZoneManager.Zone z : all) {
-                    Msg.raw(sender, "<gray>-</gray> <yellow>" + z.name() + "</yellow> <gray>" + z.world() + " "
-                            + z.x() + " " + z.z() + ", raio " + z.radius() + "</gray>");
-                }
+            if (radius < 1 || radius > 10_000) {
+                lang.send(sender, "zone.bad-radius");
+                return;
             }
+            String name = ZoneManager.normalize(args[2]);
+            Location l = p.getLocation();
+            zones.add(new ZoneManager.Zone(name, l.getWorld().getName(), l.getBlockX(), l.getBlockZ(), radius));
+            lang.send(sender, "zone.added", "name", name, "radius", radius, "x", l.getBlockX(), "z", l.getBlockZ());
+            return;
+        }
+        if (args.length >= 2 && Words.is(args[1], Words.REMOVE)) {
+            if (args.length < 3) {
+                lang.send(sender, "zone.usage-remove");
+                return;
+            }
+            lang.send(sender, zones.remove(args[2]) ? "zone.removed" : "zone.not-found");
+            return;
+        }
+        var all = zones.all();
+        if (all.isEmpty()) {
+            lang.send(sender, "zone.none");
+            return;
+        }
+        lang.send(sender, "zone.header");
+        for (ZoneManager.Zone z : all) {
+            lang.line(sender, "zone.entry", "name", z.name(), "world", z.world(), "x", z.x(), "z", z.z(), "radius", z.radius());
         }
     }
 
+    // ------------------------------------------------------------ tab
+
     @Override
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
+        String code = plugin.lang().code(sender);
+        boolean admin = sender.hasPermission("pluginmatica.admin");
         if (args.length == 1) {
-            List<String> opts = new ArrayList<>(SUBS);
-            if (sender.hasPermission("pluginmatica.admin")) opts.addAll(ADMIN_SUBS);
+            List<String> opts = new ArrayList<>();
+            for (Sub s : Sub.values()) {
+                if (!s.admin || admin) opts.add(s.name(code));
+            }
             return filter(opts.stream(), args[0]);
         }
-        String sub = args[0].toLowerCase(Locale.ROOT);
+        Sub sub = Sub.parse(args[0]);
+        if (sub == null) return List.of();
+        String a = args[args.length - 1];
         if (args.length == 2) {
             return switch (sub) {
-                case "select" -> filter(plugin.registry().names().stream(), args[1]);
-                case "rotate" -> filter(Stream.of("direita", "esquerda"), args[1]);
-                case "place" -> filter(Stream.of("aqui"), args[1]);
-                case "zone" -> sender.hasPermission("pluginmatica.admin")
-                        ? filter(Stream.of("add", "remove", "list"), args[1]) : List.of();
+                case SELECT -> filter(plugin.registry().names().stream(), a);
+                case ROTATE -> filter(Stream.of(Words.of(Words.RIGHT, code), Words.of(Words.LEFT, code)), a);
+                case PLACE -> filter(Stream.of(Words.of(Words.HERE, code)), a);
+                case BUILD -> filter(Stream.of(Words.of(Words.FULL, code), Words.of(Words.LAYER, code),
+                        Words.of(Words.HERE, code), Words.of(Words.OFF, code)), a);
+                case LAYER -> filter(Stream.of(Words.of(Words.UP, code), Words.of(Words.DOWN, code)), a);
+                case LANGUAGE -> filter(Stream.of("pt", "en"), a);
+                case ZONE -> admin ? filter(Stream.of(Words.of(Words.ADD, code), Words.of(Words.REMOVE, code),
+                        Words.of(Words.LIST, code)), a) : List.of();
                 default -> List.of();
             };
         }
-        if (args.length == 3 && sub.equals("zone") && args[1].equalsIgnoreCase("remove")
-                && sender.hasPermission("pluginmatica.admin")) {
-            return filter(plugin.zones().all().stream().map(ZoneManager.Zone::name), args[2]);
+        if (args.length == 3 && sub == Sub.BUILD) {
+            return filter(Stream.of(Words.of(Words.FULL, code), Words.of(Words.LAYER, code), Words.of(Words.HERE, code)), a);
+        }
+        if (args.length == 3 && sub == Sub.ZONE && admin && Words.is(args[1], Words.REMOVE)) {
+            return filter(plugin.zones().all().stream().map(ZoneManager.Zone::name), a);
         }
         return List.of();
     }

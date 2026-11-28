@@ -5,9 +5,9 @@ Plugin para **Paper 26.3** que coloca schematics (`.litematic` e `.schem`) no mu
 ## Como funciona
 
 1. Coloque arquivos `.litematic` (Litematica) ou `.schem` (WorldEdit/FAWE, Sponge v2/v3) em `plugins/Pluginmatica/schematics/`. Eles são carregados **sozinhos** quando o arquivo aparece ou muda, sem reiniciar.
-2. O jogador escolhe com `/sch select <nome>`, pega o item com `/sch place` e clica num bloco.
+2. O jogador escolhe com `/sch selecionar <nome>`, pega o item com `/sch colocar` e clica num bloco.
 3. A schematic aparece com o **canto** no bloco ao lado da face clicada (como no Litematica) e cresce a partir dele. Girar e espelhar acontecem em volta desse canto.
-4. `/sch undo` remove e devolve tudo como era.
+4. `/sch desfazer` remove e devolve tudo como era. Ou use `/sch construir` pra ver em partículas o que falta construir de verdade.
 
 ### Segurança
 
@@ -22,22 +22,52 @@ Plugin para **Paper 26.3** que coloca schematics (`.litematic` e `.schem`) no mu
 - **Não cola:** em cima de entidades (animais, jogadores, armor stands, item frames, carrinhos), perto de outros jogadores, por cima de outra schematic, ou dentro de zonas proibidas.
 - **Log:** toda colagem e remoção vai para `plugins/Pluginmatica/log.txt`.
 
+
+## Modo construir (partículas)
+
+Mostra a schematic em partículas **só pra você**, sem colocar nenhum bloco, comparando com o que já existe no mundo:
+
+| Visual | Significado |
+|---|---|
+| Textura do bloco *(Java)* / pontinho azul *(Bedrock)* | Falta colocar |
+| Pontinho vermelho | Bloco errado |
+| Pontinho laranja | Bloco certo, virado errado |
+| Nada | Certo |
+
+A **action bar** mostra o nome do bloco que você está mirando (traduzido pelo próprio jogo) e o que precisa ali; quando não está mirando nada, mostra quantos faltam.
+
+- `/sch construir` (ou `build`): começa no lugar onde você colou por último; se nunca colou, no bloco que está olhando.
+- `completo` / `full` (padrão): a schematic toda, escondendo blocos que ficam por dentro.
+- `camada` / `layer`: uma camada por vez. O item **Trocar Camada** sobe (clique direito) e desce (clique esquerdo ou agachado). Se o inventário estiver cheio, use `/sch camada subir|descer|<número>`.
+- No modo construir, clicar com o item **Colocar Schematic** move as partículas pra outro lugar.
+- `/sch construir parar` (ou o mesmo comando de novo) desliga.
+
+## Idiomas
+
+Português e inglês, por jogador: `/sch idioma pt` ou `/sch language en`. Sem escolha, usa o idioma do jogo do jogador (`default-language: auto` na config). Os textos ficam em `plugins/Pluginmatica/lang/pt.yml` e `en.yml` e podem ser editados.
+
 ## Comandos
 
-| Comando | O que faz |
-|---|---|
-| `/sch list` | Lista as schematics (clique para selecionar) |
-| `/sch select <nome>` | Seleciona uma schematic |
-| `/sch place` | Dá o item; clique direito num bloco para colocar |
-| `/sch place aqui` | Coloca em cima do bloco que você está olhando (sem precisar de espaço no inventário) |
-| `/sch rotate [direita\|esquerda]` | Gira 90° (se já estiver colocada, recoloca no mesmo lugar) |
-| `/sch mirror` | Espelha |
-| `/sch undo` | Remove e restaura o que existia |
-| `/sch info` | Mostra de quem é a schematic que você está olhando |
-| `/sch reload` | *(admin)* Recarrega config, zonas e schematics |
-| `/sch zone add <nome> <raio>` | *(admin)* Zona proibida em volta de onde você está (capitório, spawn, prisão) |
-| `/sch zone remove <nome>` / `/sch zone list` | *(admin)* Gerencia as zonas |
-| `/sch restoreall` | *(admin)* Remove todas as schematics colocadas |
+Todos os subcomandos funcionam em português e inglês.
+
+| Português | English | O que faz |
+|---|---|---|
+| `/sch listar` | `/sch list` | Lista as schematics (clique para selecionar) |
+| `/sch selecionar <nome>` | `/sch select <name>` | Seleciona uma schematic |
+| `/sch colocar` | `/sch place` | Dá o item; clique direito num bloco para colocar |
+| `/sch colocar aqui` | `/sch place here` | Coloca em cima do bloco que você está olhando |
+| `/sch girar [direita\|esquerda]` | `/sch rotate [right\|left]` | Gira 90° (se já estiver colocada, recoloca) |
+| `/sch espelhar` | `/sch mirror` | Espelha |
+| `/sch desfazer` | `/sch undo` | Remove e restaura o que existia |
+| `/sch construir [completo\|camada] [aqui]` | `/sch build [full\|layer] [here]` | Modo construir com partículas |
+| `/sch construir parar` | `/sch build off` | Sai do modo construir |
+| `/sch camada subir\|descer\|<n>` | `/sch layer up\|down\|<n>` | Troca de camada |
+| `/sch info` | `/sch info` | De quem é a schematic que você está olhando |
+| `/sch idioma pt\|en` | `/sch language en\|pt` | Muda o idioma |
+| `/sch recarregar` | `/sch reload` | *(admin)* Recarrega config, idiomas, zonas e schematics |
+| `/sch zona adicionar <nome> <raio>` | `/sch zone add <name> <radius>` | *(admin)* Zona proibida em volta de onde você está |
+| `/sch zona remover <nome>` / `listar` | `/sch zone remove <name>` / `list` | *(admin)* Gerencia as zonas |
+| `/sch restaurartudo` | `/sch restoreall` | *(admin)* Remove todas as schematics colocadas |
 
 Aliases: `/pluginmatica`, `/pm`.
 
@@ -45,8 +75,8 @@ Aliases: `/pluginmatica`, `/pm`.
 
 | Permissão | Padrão | |
 |---|---|---|
-| `pluginmatica.use` | todos | Usar as schematics |
-| `pluginmatica.admin` | op | Reload, zonas, restoreall |
+| `pluginmatica.use` | todos | Usar as schematics e o modo construir |
+| `pluginmatica.admin` | op | Recarregar, zonas, restaurar tudo |
 | `pluginmatica.bypass` | op | Ignora cooldown, limite global e zonas |
 
 ## Compilar
@@ -61,6 +91,5 @@ O jar fica em `build/libs/Pluginmatica-<versão>.jar`.
 
 ## Ainda não feito
 
-- `/sch build -full | -layer`: visualização em partículas, mostrando o que falta e o que está errado.
 - Menu nativo para Bedrock (Floodgate forms).
 - Integração com plugin de proteção/territórios.

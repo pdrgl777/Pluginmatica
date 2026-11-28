@@ -3,7 +3,7 @@ package io.github.pdrgl777.pluginmatica.listener;
 import com.destroystokyo.paper.event.block.BlockDestroyEvent;
 import io.github.pdrgl777.pluginmatica.paste.PasteSession;
 import io.github.pdrgl777.pluginmatica.paste.SessionManager;
-import io.github.pdrgl777.pluginmatica.util.Msg;
+import io.github.pdrgl777.pluginmatica.lang.Lang;
 import java.util.List;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -56,9 +56,11 @@ import org.bukkit.inventory.ItemStack;
  */
 public final class ProtectionListener implements Listener {
     private final SessionManager sessions;
+    private final Lang lang;
 
-    public ProtectionListener(SessionManager sessions) {
+    public ProtectionListener(SessionManager sessions, Lang lang) {
         this.sessions = sessions;
+        this.lang = lang;
     }
 
     private boolean prot(Block b) {
@@ -68,7 +70,7 @@ public final class ProtectionListener implements Listener {
     private void warn(Player p, Block b) {
         PasteSession s = sessions.sessionAt(b);
         if (s != null) {
-            Msg.bar(p, "<red>Bloco da schematic de <yellow>" + Msg.esc(s.ownerName()) + "</yellow> (só portas abrem)</red>");
+            lang.bar(p, "protect.bar", "owner", s.ownerName());
         }
     }
 

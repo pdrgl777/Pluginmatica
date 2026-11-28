@@ -1,14 +1,17 @@
 package io.github.pdrgl777.pluginmatica.player;
 
 import io.github.pdrgl777.pluginmatica.PluginmaticaPlugin;
+import io.github.pdrgl777.pluginmatica.lang.Lang;
 import io.github.pdrgl777.pluginmatica.paste.PasteSession;
 import io.github.pdrgl777.pluginmatica.paste.SessionManager;
 import io.github.pdrgl777.pluginmatica.paste.Transform;
 import io.github.pdrgl777.pluginmatica.schematic.Schematic;
-import io.github.pdrgl777.pluginmatica.util.Msg;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
@@ -18,16 +21,31 @@ import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.persistence.PersistentDataType;
 
-/** Seleção de cada jogador (schematic + rotação + espelho) e as ações que comandos e o item usam. */
+/** Seleção de cada jogador (schematic + rotação + espelho + último lugar) e as ações de colar. */
 public final class PlayerActions {
     public static final class Selection {
         String schematic;
         Transform transform = Transform.NONE;
+        UUID lastWorld;
+        int lastX, lastY, lastZ;
 
         public String schematic() { return schematic; }
         public Transform transform() { return transform; }
         public void setSchematic(String name) { schematic = name; }
         public void setTransform(Transform t) { transform = t; }
+
+        /** Último lugar onde ele colou/construiu, ou null. */
+        public Block lastAnchor() {
+            World w = lastWorld == null ? null : Bukkit.getWorld(lastWorld);
+            return w == null ? null : w.getBlockAt(lastX, lastY, lastZ);
+        }
+
+        public void setLastAnchor(Block b) {
+            lastWorld = b.getWorld().getUID();
+            lastX = b.getX();
+            lastY = b.getY();
+            lastZ = b.getZ();
+        }
     }
 
     private final PluginmaticaPlugin plugin;
@@ -43,80 +61,83 @@ public final class PlayerActions {
         return selections.computeIfAbsent(p.getUniqueId(), k -> new Selection());
     }
 
-    public void forget(UUID player) {
-        selections.remove(player);
-    }
+    // ------------------------------------------------------------ itens com marca
 
-    // ------------------------------------------------------------ item de colocar
-
-    public ItemStack createTool() {
-        ItemStack item = new ItemStack(Material.BLAZE_ROD);
+    public static ItemStack taggedItem(PluginmaticaPlugin plugin, Player p, Material type, NamespacedKey key,
+                                       String nameKey, String loreKey) {
+        Lang lang = plugin.lang();
+        ItemStack item = new ItemStack(type);
         item.editMeta(meta -> {
-            meta.displayName(Msg.parse("<!italic><gold>Colocar Schematic</gold>"));
-            meta.lore(java.util.List.of(
-                    Msg.parse("<!italic><gray>Clique direito num bloco pra colocar</gray>"),
-                    Msg.parse("<!italic><gray>a schematic selecionada ali.</gray>")));
-            meta.getPersistentDataContainer().set(toolKey, PersistentDataType.BYTE, (byte) 1);
+            meta.displayName(Lang.format("<!italic>").append(lang.get(p, nameKey)));
+            List<Component> lore = new ArrayList<>();
+            for (String line : lang.rawList(p, loreKey)) lore.add(Lang.format("<!italic><gray>" + line));
+            meta.lore(lore);
+            meta.getPersistentDataContainer().set(key, PersistentDataType.BYTE, (byte) 1);
         });
         return item;
     }
 
+    public static boolean hasTag(ItemStack item, NamespacedKey key) {
+        return item != null && !item.getType().isAir() && item.hasItemMeta()
+                && item.getItemMeta().getPersistentDataContainer().has(key, PersistentDataType.BYTE);
+    }
+
     public boolean isTool(ItemStack item) {
-        return item != null && item.getType() == Material.BLAZE_ROD && item.hasItemMeta()
-                && item.getItemMeta().getPersistentDataContainer().has(toolKey, PersistentDataType.BYTE);
+        return hasTag(item, toolKey);
     }
 
     public void giveTool(Player p) {
         for (ItemStack it : p.getInventory().getContents()) {
             if (isTool(it)) {
-                Msg.send(p, "Você já tem o item. Clique direito num bloco com ele.");
+                plugin.lang().send(p, "tool.already");
                 return;
             }
         }
-        if (!p.getInventory().addItem(createTool()).isEmpty()) {
-            Msg.send(p, "<yellow>Inventário cheio.</yellow> Olhe pro bloco e use <yellow>/sch place aqui</yellow>.");
+        ItemStack tool = taggedItem(plugin, p, Material.BLAZE_ROD, toolKey, "tool.name", "tool.lore");
+        if (!p.getInventory().addItem(tool).isEmpty()) {
+            plugin.lang().send(p, "tool.full");
             return;
         }
-        Msg.send(p, "Pronto! Clique direito num bloco com o <gold>Colocar Schematic</gold>. "
-                + "Ou use <yellow>/sch place aqui</yellow> olhando pro bloco.");
+        plugin.lang().send(p, "tool.given");
     }
 
     // ------------------------------------------------------------ colar / mover / desfazer
 
-    /** Cola a schematic selecionada com o centro da base no bloco anchor. Se já tinha uma, ela é movida. */
+    /** Cola a schematic selecionada com o canto no bloco anchor. Se já tinha uma, ela é movida. */
     public void paste(Player p, Block anchor) {
+        Lang lang = plugin.lang();
         Selection sel = selection(p);
         if (sel.schematic == null) {
-            Msg.send(p, "Escolha uma schematic primeiro: <yellow>/sch list</yellow> e <yellow>/sch select <nome></yellow>.");
+            lang.send(p, "select.first");
             return;
         }
         Schematic s = plugin.registry().get(sel.schematic);
         if (s == null) {
-            Msg.send(p, "<red>A schematic <yellow>" + Msg.esc(sel.schematic) + "</yellow> não existe mais.</red>");
+            lang.send(p, "select.missing", "name", sel.schematic);
             return;
         }
         SessionManager sessions = plugin.sessions();
-        String cooldown = sessions.cooldownMessage(p);
-        if (cooldown != null) {
+        long cooldown = sessions.cooldownSeconds(p);
+        if (cooldown > 0) {
             // Checado antes de remover a antiga, pra não sumir com ela à toa.
-            Msg.send(p, "<red>" + cooldown + "</red>");
+            lang.send(p, "paste.cooldown", "seconds", cooldown);
             return;
         }
         PasteSession old = sessions.sessionOf(p.getUniqueId());
         if (old != null) sessions.restore(old, "movida pelo dono");
 
         SessionManager.PasteResult r = sessions.paste(p, s, sel.transform, anchor);
-        if (r.error() != null) {
-            Msg.send(p, "<red>" + r.error() + "</red>");
-            if (old != null) Msg.send(p, "<gray>A schematic anterior foi removida.</gray>");
+        if (r.errorKey() != null) {
+            lang.send(p, r.errorKey(), r.args());
+            if (old != null) lang.send(p, "paste.previous-removed");
             return;
         }
-        StringBuilder sb = new StringBuilder("Colocando <yellow>" + r.placed() + "</yellow> blocos de <yellow>"
-                + Msg.esc(s.name()) + "</yellow> (" + sel.transform.degrees() + "°"
-                + (sel.transform.mirror() ? ", espelhada" : "") + ").");
-        if (r.alreadyBuilt() > 0) sb.append(" <green>").append(r.alreadyBuilt()).append(" já estavam construídos.</green>");
-        if (r.blocked() > 0) sb.append(" <gold>").append(r.blocked()).append(" ficaram de fora porque o espaço estava ocupado.</gold>");
-        Msg.send(p, sb.toString());
+        sel.setLastAnchor(anchor);
+        String mirrored = sel.transform.mirror() ? lang.raw(p, "word.mirrored-suffix") : "";
+        lang.send(p, "paste.started", "blocks", r.placed(), "name", s.name(),
+                "degrees", sel.transform.degrees(), "mirrored", mirrored);
+        if (r.alreadyBuilt() > 0) lang.send(p, "paste.already-built-count", "count", r.alreadyBuilt());
+        if (r.blocked() > 0) lang.send(p, "paste.blocked-count", "count", r.blocked());
     }
 
     /** Depois de girar/espelhar: se tem uma colocada, recoloca no mesmo lugar com a nova orientação. */
@@ -131,10 +152,10 @@ public final class PlayerActions {
     public void undo(Player p) {
         PasteSession s = plugin.sessions().sessionOf(p.getUniqueId());
         if (s == null) {
-            Msg.send(p, "Você não tem nenhuma schematic colocada.");
+            plugin.lang().send(p, "undo.none");
             return;
         }
         plugin.sessions().restore(s, "undo");
-        Msg.send(p, "<green>Schematic removida, tudo voltou ao que era antes.</green>");
+        plugin.lang().send(p, "undo.done");
     }
 }

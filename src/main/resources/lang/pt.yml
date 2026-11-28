@@ -1,0 +1,160 @@
+# Pluginmatica — Português
+# Formato MiniMessage (https://docs.advntr.dev/minimessage/format.html).
+# Placeholders tipo <name> são preenchidos pelo plugin. Pra escrever "<" de verdade, use "\<".
+
+prefix: '<gold>[Pluginmatica]</gold> '
+
+lang:
+  name: 'Português'
+  current: 'Idioma atual: <yellow><language></yellow>.'
+  usage: 'Use <yellow>/sch idioma pt</yellow> ou <yellow>/sch idioma en</yellow>.'
+  set: '<green>Idioma alterado para <yellow><language></yellow>.</green>'
+
+word:
+  affirmative: 'sim'
+  negative: 'não'
+  none: 'nenhuma'
+  mirrored-suffix: ', espelhada'
+
+cmd:
+  unknown: '<red>Comando desconhecido.</red>'
+  no-permission: '<red>Sem permissão.</red>'
+  players-only: 'Esse comando é só pra jogadores.'
+
+help:
+  lines:
+    - '<gold><bold>Pluginmatica</bold></gold> <gray>— schematics temporárias</gray>'
+    - '<yellow>/sch listar</yellow> <gray>lista as schematics</gray>'
+    - '<yellow>/sch selecionar \<nome></yellow> <gray>escolhe uma</gray>'
+    - '<yellow>/sch colocar</yellow> <gray>dá o item; clique num bloco pra colocar</gray>'
+    - '<yellow>/sch colocar aqui</yellow> <gray>coloca em cima do bloco que você está olhando</gray>'
+    - '<yellow>/sch girar [direita|esquerda]</yellow> <gray>gira 90°</gray>'
+    - '<yellow>/sch espelhar</yellow> <gray>espelha</gray>'
+    - '<yellow>/sch desfazer</yellow> <gray>remove e volta tudo como era</gray>'
+    - '<yellow>/sch construir [completo|camada] [aqui]</yellow> <gray>mostra em partículas o que falta construir</gray>'
+    - '<yellow>/sch construir parar</yellow> <gray>sai do modo construir</gray>'
+    - '<yellow>/sch camada [subir|descer|\<número>]</yellow> <gray>troca de camada no modo camada</gray>'
+    - '<yellow>/sch info</yellow> <gray>de quem é a schematic que você está olhando</gray>'
+    - '<yellow>/sch idioma [pt|en]</yellow> <gray>muda o idioma</gray>'
+    - '<dark_gray>Os comandos também funcionam em inglês (list, select, place, rotate...).</dark_gray>'
+  admin:
+    - '<red>/sch recarregar</red> <gray>recarrega config, idiomas e schematics</gray>'
+    - '<red>/sch zona adicionar \<nome> \<raio> | remover \<nome> | listar</red> <gray>zonas proibidas</gray>'
+    - '<red>/sch restaurartudo</red> <gray>remove todas as schematics colocadas</gray>'
+
+reload:
+  done: '<green>Recarregado: <count> schematic(s).</green>'
+restoreall:
+  done: '<green><count> schematic(s) removida(s).</green>'
+
+schem:
+  reloaded: '<green>Schematic <yellow><name></yellow> (re)carregada: <size>, <blocks> blocos.</green>'
+  removed: '<yellow>Schematic <name> removida da pasta.</yellow>'
+
+list:
+  empty: 'Nenhuma schematic na pasta ainda.'
+  header: 'Schematics (<count>) <gray>— clique pra selecionar</gray>:'
+  hover: 'Selecionar <name>'
+  entry: '<gray>-</gray> <name> <gray><size>, <blocks> blocos</gray>'
+  entry-selected: '<green>▶</green> <name> <gray><size>, <blocks> blocos</gray>'
+
+select:
+  usage: 'Use <yellow>/sch selecionar \<nome></yellow>.'
+  not-found: '<red>Não existe schematic com esse nome.</red> Veja <yellow>/sch listar</yellow>.'
+  done: 'Selecionada: <yellow><name></yellow> <gray>(<size>, <blocks> blocos)</gray>. Agora use <yellow>/sch colocar</yellow> ou <yellow>/sch construir</yellow>.'
+  first: 'Escolha uma schematic primeiro: <yellow>/sch listar</yellow> e <yellow>/sch selecionar \<nome></yellow>.'
+  missing: '<red>A schematic <yellow><name></yellow> não existe mais.</red>'
+
+tool:
+  name: '<gold>Colocar Schematic</gold>'
+  lore:
+    - 'Clique direito num bloco pra colocar'
+    - 'a schematic selecionada ali.'
+    - 'No modo construir: move as partículas.'
+  already: 'Você já tem o item. Clique direito num bloco com ele.'
+  full: '<yellow>Inventário cheio.</yellow> Olhe pro bloco e use <yellow>/sch colocar aqui</yellow>.'
+  given: 'Pronto! Clique direito num bloco com o <gold>Colocar Schematic</gold>. Ou use <yellow>/sch colocar aqui</yellow> olhando pro bloco.'
+  click-block: '<yellow>Clique direito em um bloco</yellow>'
+
+place:
+  look: 'Olhe pra um bloco (até <range> blocos de distância).'
+
+rotate:
+  done: 'Rotação: <yellow><degrees>°</yellow>'
+mirror:
+  done: 'Espelhada: <yellow><state></yellow>'
+
+paste:
+  already-have: '<red>Você já tem uma schematic colocada. Use <yellow>/sch desfazer</yellow> antes.</red>'
+  global-limit: '<red>O servidor já tem schematics demais colocadas agora. Tente mais tarde.</red>'
+  cooldown: '<red>Espere <yellow><seconds>s</yellow> pra colar de novo.</red>'
+  too-many-blocks: '<red>Essa schematic tem <blocks> blocos; o limite é <limit>.</red>'
+  height: '<red>A schematic não cabe na altura do mundo aqui.</red>'
+  zone: '<red>Aqui é perto de uma área protegida (<yellow><zone></yellow>).</red>'
+  player-near: '<red><yellow><player></yellow> está perto demais da área.</red>'
+  overlap: '<red>Ia ficar em cima da schematic de <yellow><owner></yellow>.</red>'
+  all-built: '<green>Essa schematic já está toda construída aqui.</green>'
+  no-space: '<red>Não tem espaço livre aqui pra colocar nada da schematic.</red>'
+  self-inside: '<red>Você está parado onde a schematic vai ficar. Saia da área (ela cresce a partir do bloco clicado) ou gire com <yellow>/sch girar</yellow>.</red>'
+  entity: '<red>Tem <yellow><entity></yellow> no caminho da schematic.</red>'
+  backup-failed: '<red>Erro ao salvar o backup, então nada foi colocado. Avise a staff.</red>'
+  started: 'Colocando <yellow><blocks></yellow> blocos de <yellow><name></yellow> (<degrees>°<mirrored>).'
+  done: '<green>Schematic <yellow><name></yellow> colocada.</green>'
+  already-built-count: '<green><count> blocos já estavam construídos.</green>'
+  blocked-count: '<gold><count> blocos ficaram de fora porque o espaço estava ocupado.</gold>'
+  previous-removed: '<gray>A schematic anterior foi removida.</gray>'
+
+undo:
+  none: 'Você não tem nenhuma schematic colocada.'
+  done: '<green>Schematic removida, tudo voltou ao que era antes.</green>'
+
+protect:
+  bar: '<red>Bloco da schematic de <yellow><owner></yellow> (só portas abrem)</red>'
+
+info:
+  session: 'Schematic <yellow><name></yellow> de <yellow><owner></yellow>, <blocks> blocos, colocada há <minutes> min.'
+  selection: 'Selecionada: <yellow><name></yellow>, rotação <degrees>°<mirrored>.'
+  not-placed: 'Nada colocado.'
+  placed-at: 'Colocada em <x> <y> <z>.'
+
+build:
+  look: 'Olhe pra um bloco (até <range> blocos) ou cole antes com <yellow>/sch colocar</yellow> pra marcar o lugar.'
+  started: 'Construindo <yellow><name></yellow> no modo <yellow><mode></yellow> a partir de <x> <y> <z>. <gray>Textura = falta colocar, <red>vermelho</red> = bloco errado, <gold>laranja</gold> = virado errado. <yellow>/sch construir parar</yellow> pra sair.</gray>'
+  mode-full: 'completo'
+  mode-layer: 'camada'
+  anchor-moved: 'Partículas movidas pra <x> <y> <z>.'
+  not-building: 'Você não está no modo construir.'
+  stopped: 'Modo construir desligado.'
+  schematic-gone: '<red>A schematic que você estava construindo foi removida da pasta.</red>'
+  complete: '<green><bold>Construção completa!</bold> A schematic <yellow><name></yellow> está igual.</green>'
+  bar-other-world: '<gray>A construção está em outro mundo.</gray>'
+  bar-ok: '<green>✔ <block></green>'
+  bar-needs: '<aqua>Falta: <white><block></white></aqua>'
+  bar-wrong: '<red>Errado: <white><block></white> → precisa <white><needs></white></red>'
+  bar-wrong-state: '<gold>Virado errado: <white><block></white></gold>'
+  bar-full: '<aqua>Faltam <white><missing></white></aqua> <gray>·</gray> <red>errados <white><wrong></white></red> <gray>(por perto)</gray>'
+  bar-layer: '<yellow>Camada <layer>/<total></yellow> <gray>·</gray> <aqua>faltam <white><missing></white></aqua> <gray>·</gray> <red>errados <white><wrong></white></red>'
+  bar-layer-changed: '<yellow>Camada <layer>/<total></yellow> <gray>(Y <y>)</gray>'
+  bar-layer-complete: '<green>✔ Camada <layer>/<total> completa!</green>'
+  bar-complete: '<green>✔ Tudo construído!</green>'
+
+layer:
+  usage: 'Use <yellow>/sch camada subir</yellow>, <yellow>/sch camada descer</yellow> ou <yellow>/sch camada \<número></yellow>.'
+  only-layer-mode: 'Isso só funciona no modo camada: <yellow>/sch construir camada</yellow>.'
+  tool-name: '<light_purple>Trocar Camada</light_purple>'
+  tool-lore:
+    - 'Clique direito: sobe uma camada'
+    - 'Clique esquerdo ou agachado: desce'
+  tool-given: 'Use o <light_purple>Trocar Camada</light_purple> pra subir e descer.'
+  tool-full: '<yellow>Inventário cheio</yellow>, sem problema: use <yellow>/sch camada subir</yellow> e <yellow>/sch camada descer</yellow>.'
+
+zone:
+  usage-add: 'Use <yellow>/sch zona adicionar \<nome> \<raio></yellow> parado no centro da zona.'
+  bad-radius: '<red>Raio inválido (tem que ser entre 1 e 10000).</red>'
+  added: '<green>Zona <yellow><name></yellow> criada: raio <radius> em volta de <x> <z> (todas as alturas).</green>'
+  usage-remove: 'Use <yellow>/sch zona remover \<nome></yellow>.'
+  removed: '<green>Zona removida.</green>'
+  not-found: '<red>Zona não encontrada.</red>'
+  none: 'Nenhuma zona proibida.'
+  header: 'Zonas proibidas:'
+  entry: '<gray>-</gray> <yellow><name></yellow> <gray><world> <x> <z>, raio <radius></gray>'

@@ -1,7 +1,6 @@
 package io.github.pdrgl777.pluginmatica.schematic;
 
 import io.github.pdrgl777.pluginmatica.PluginmaticaPlugin;
-import io.github.pdrgl777.pluginmatica.util.Msg;
 import java.io.IOException;
 import java.nio.file.ClosedWatchServiceException;
 import java.nio.file.FileSystems;
@@ -119,8 +118,8 @@ public final class SchematicRegistry {
                     + " tipo(s) de bloco desconhecido(s) nessa versão foram ignorados.");
         }
         if (announce) {
-            notifyAdmins("<green>Schematic <yellow>" + Msg.esc(name) + "</yellow> (re)carregada: "
-                    + s.dimensions() + ", " + s.nonAir() + " blocos.</green>");
+            plugin.getLogger().info("Schematic " + name + " (re)carregada: " + s.dimensions() + ", " + s.nonAir() + " blocos.");
+            notifyAdmins("schem.reloaded", "name", name, "size", s.dimensions(), "blocks", s.nonAir());
         }
     }
 
@@ -171,7 +170,8 @@ public final class SchematicRegistry {
             if (!Files.exists(path)) {
                 Bukkit.getScheduler().runTask(plugin, () -> {
                     if (loaded.remove(name) != null) {
-                        notifyAdmins("<yellow>Schematic " + Msg.esc(name) + " removida da pasta.</yellow>");
+                        plugin.getLogger().info("Schematic " + name + " removida da pasta.");
+                        notifyAdmins("schem.removed", "name", name);
                     }
                 });
                 continue;
@@ -185,15 +185,10 @@ public final class SchematicRegistry {
         }
     }
 
-    private void notifyAdmins(String miniMessage) {
-        plugin.getLogger().info(stripTags(miniMessage));
+    private void notifyAdmins(String key, Object... args) {
         for (Player p : Bukkit.getOnlinePlayers()) {
-            if (p.hasPermission("pluginmatica.admin")) Msg.send(p, miniMessage);
+            if (p.hasPermission("pluginmatica.admin")) plugin.lang().send(p, key, args);
         }
-    }
-
-    private static String stripTags(String mm) {
-        return net.kyori.adventure.text.minimessage.MiniMessage.miniMessage().stripTags(mm);
     }
 
     public void stopWatching() {

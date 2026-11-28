@@ -1,7 +1,6 @@
 package io.github.pdrgl777.pluginmatica.listener;
 
 import io.github.pdrgl777.pluginmatica.PluginmaticaPlugin;
-import io.github.pdrgl777.pluginmatica.util.Msg;
 import org.bukkit.block.Block;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -14,7 +13,7 @@ import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.world.WorldLoadEvent;
 import org.bukkit.inventory.EquipmentSlot;
 
-/** Item de colocar, dono entrando/saindo e recuperação quando um mundo carrega. */
+/** Itens (colocar / camada), dono entrando/saindo e recuperação quando um mundo carrega. */
 public final class PlayerListener implements Listener {
     private final PluginmaticaPlugin plugin;
 
@@ -25,21 +24,37 @@ public final class PlayerListener implements Listener {
     @EventHandler(priority = EventPriority.LOW)
     public void onToolUse(PlayerInteractEvent e) {
         if (e.getHand() != EquipmentSlot.HAND) return;
+        Player p = e.getPlayer();
+        Action a = e.getAction();
+
+        if (plugin.build().isLayerTool(e.getItem())) {
+            e.setCancelled(true);
+            if (a == Action.PHYSICAL) return;
+            // Direito = sobe, esquerdo (ou agachado + direito) = desce.
+            boolean down = a == Action.LEFT_CLICK_AIR || a == Action.LEFT_CLICK_BLOCK || p.isSneaking();
+            plugin.build().changeLayer(p, down ? -1 : 1);
+            return;
+        }
+
         if (!plugin.actions().isTool(e.getItem())) return;
         e.setCancelled(true);
-        Player p = e.getPlayer();
         if (!p.hasPermission("pluginmatica.use")) return;
-        if (e.getAction() == Action.RIGHT_CLICK_BLOCK && e.getClickedBlock() != null) {
+        if (a == Action.RIGHT_CLICK_BLOCK && e.getClickedBlock() != null) {
             Block anchor = e.getClickedBlock().getRelative(e.getBlockFace());
-            plugin.actions().paste(p, anchor);
-        } else if (e.getAction() == Action.RIGHT_CLICK_AIR) {
-            Msg.bar(p, "<yellow>Clique direito em um bloco pra colocar a schematic</yellow>");
+            if (plugin.build().isBuilding(p)) {
+                plugin.build().moveAnchor(p, anchor); // no modo construir o item só move as partículas
+            } else {
+                plugin.actions().paste(p, anchor);
+            }
+        } else if (a == Action.RIGHT_CLICK_AIR) {
+            plugin.lang().bar(p, "tool.click-block");
         }
     }
 
     @EventHandler
     public void onQuit(PlayerQuitEvent e) {
         plugin.sessions().ownerQuit(e.getPlayer().getUniqueId());
+        plugin.build().forget(e.getPlayer().getUniqueId());
     }
 
     @EventHandler
