@@ -43,9 +43,27 @@ public final class Lang {
 
     public void load(String configured) {
         files.clear();
+        // Versão nova do plugin: os textos mudam (comandos novos etc.), então os arquivos do servidor são
+        // trocados pelos novos. Os antigos ficam como .yml.old pra quem tinha editado alguma coisa.
+        File marker = new File(plugin.getDataFolder(), "lang/.version");
+        String version = plugin.getPluginMeta().getVersion();
+        boolean upgrade;
+        try {
+            upgrade = !marker.exists() || !version.equals(java.nio.file.Files.readString(marker.toPath()).trim());
+        } catch (IOException e) {
+            upgrade = true;
+        }
         for (String code : CODES) {
             String path = "lang/" + code + ".yml";
             File file = new File(plugin.getDataFolder(), path);
+            if (upgrade && file.exists()) {
+                try {
+                    java.nio.file.Files.move(file.toPath(), new File(plugin.getDataFolder(), path + ".old").toPath(),
+                            java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                } catch (IOException e) {
+                    plugin.getLogger().warning("Não consegui atualizar " + path + ": " + e.getMessage());
+                }
+            }
             if (!file.exists()) plugin.saveResource(path, false);
             YamlConfiguration yml = YamlConfiguration.loadConfiguration(file);
             // Textos novos de versões futuras aparecem mesmo se o arquivo do servidor for antigo.
@@ -57,6 +75,13 @@ public final class Lang {
                 // usa só o arquivo do disco
             }
             files.put(code, yml);
+        }
+        if (upgrade) {
+            try {
+                java.nio.file.Files.writeString(marker.toPath(), version);
+            } catch (IOException e) {
+                plugin.getLogger().warning("Não consegui gravar lang/.version: " + e.getMessage());
+            }
         }
         String c = configured == null ? "auto" : configured.toLowerCase(Locale.ROOT);
         auto = !CODES.contains(c);
