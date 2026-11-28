@@ -655,11 +655,11 @@ public final class BuildManager {
             Block b = world.getBlockAt(bx, by, bz);
             BlockData target = targetAt(v, s, bx, by, bz);
             if (target != null) {
-                Component need = blockName(target.getMaterial());
+                Component need = lang.itemName(p, target.getMaterial());
                 switch (classify(b, target)) {
                     case OK -> lang.bar(p, "build.bar-ok", "block", need);
                     case MISSING -> lang.bar(p, "build.bar-needs", "block", need);
-                    case WRONG -> lang.bar(p, "build.bar-wrong", "block", blockName(b.getType()), "needs", need);
+                    case WRONG -> lang.bar(p, "build.bar-wrong", "block", lang.itemName(p, b.getType()), "needs", need);
                     case WRONG_STATE -> lang.bar(p, "build.bar-wrong-state", "block", need);
                 }
                 return;
@@ -692,11 +692,6 @@ public final class BuildManager {
         int x = xz[0], z = xz[1];
         if (x < 0 || x >= s.width() || z < 0 || z >= s.length()) return null;
         return v.palette[s.blocks()[x + z * s.width() + y * s.width() * s.length()]];
-    }
-
-    private static Component blockName(Material m) {
-        // Nome traduzido pelo próprio jogo, no idioma do cliente (Java e Bedrock).
-        return Component.translatable(m.translationKey());
     }
 
     // ------------------------------------------------------------ comparação

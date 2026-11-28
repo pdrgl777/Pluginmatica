@@ -163,6 +163,29 @@ public final class Lang {
         to.sendMessage(get(to, path, args));
     }
 
+    /**
+     * Nome do bloco/item no idioma escolhido no plugin. O jogo traduz sozinho, mas no idioma do cliente:
+     * quem joga com o Minecraft em português e escolheu inglês no plugin veria o nome em português.
+     * Nesse caso o nome em inglês é montado aqui. (Português com o jogo em outro idioma continua com o
+     * nome do jogo: o servidor não tem os nomes em português.)
+     */
+    public Component itemName(CommandSender to, org.bukkit.Material m) {
+        String client = to instanceof Player p ? p.locale().getLanguage() : "en";
+        if (code(to).equals("en") && !client.equals("en")) return Component.text(englishName(m));
+        return Component.translatable(m.translationKey());
+    }
+
+    static String englishName(org.bukkit.Material m) {
+        StringBuilder sb = new StringBuilder();
+        for (String w : m.name().toLowerCase(Locale.ROOT).split("_")) {
+            if (w.isEmpty()) continue;
+            if (sb.length() > 0) sb.append(' ');
+            boolean small = sb.length() > 0 && (w.equals("of") || w.equals("o") || w.equals("on") || w.equals("a") || w.equals("the") || w.equals("and") || w.equals("with"));
+            sb.append(small ? w : Character.toUpperCase(w.charAt(0)) + w.substring(1));
+        }
+        return sb.toString();
+    }
+
     public void bar(Player to, String path, Object... args) {
         to.sendActionBar(get(to, path, args));
     }

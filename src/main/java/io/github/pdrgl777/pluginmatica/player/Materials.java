@@ -81,7 +81,7 @@ public final class Materials {
         int total = list.stream().mapToInt(Entry::count).sum();
         lang.send(p, "materials.header", "name", s.name(), "total", total, "types", list.size());
         for (Entry e : list) {
-            lang.line(p, "materials.entry", "count", e.count(), "item", Component.translatable(e.item().translationKey()),
+            lang.line(p, "materials.entry", "count", e.count(), "item", lang.itemName(p, e.item()),
                     "stacks", stacks(p, lang, e));
         }
 
