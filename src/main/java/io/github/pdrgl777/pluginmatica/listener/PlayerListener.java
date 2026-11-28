@@ -1,15 +1,19 @@
 package io.github.pdrgl777.pluginmatica.listener;
 
 import io.github.pdrgl777.pluginmatica.PluginmaticaPlugin;
+import org.bukkit.Location;
 import org.bukkit.block.Block;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
+import org.bukkit.event.player.PlayerChangedWorldEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.player.PlayerRespawnEvent;
+import org.bukkit.event.player.PlayerTeleportEvent;
 import org.bukkit.event.world.WorldLoadEvent;
 import org.bukkit.inventory.EquipmentSlot;
 
@@ -60,6 +64,24 @@ public final class PlayerListener implements Listener {
     @EventHandler
     public void onJoin(PlayerJoinEvent e) {
         plugin.sessions().ownerJoined(e.getPlayer().getUniqueId());
+    }
+
+    // O cliente do Bedrock perde as entidades dele nesses casos; os fantasmas são mandados de novo.
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onRespawn(PlayerRespawnEvent e) {
+        plugin.build().resetBedrockGhosts(e.getPlayer());
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onWorldChange(PlayerChangedWorldEvent e) {
+        plugin.build().resetBedrockGhosts(e.getPlayer());
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onTeleport(PlayerTeleportEvent e) {
+        Location from = e.getFrom(), to = e.getTo();
+        if (from.getWorld() == to.getWorld() && from.distanceSquared(to) < 64 * 64) return;
+        plugin.build().resetBedrockGhosts(e.getPlayer());
     }
 
     @EventHandler

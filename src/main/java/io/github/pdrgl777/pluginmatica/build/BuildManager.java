@@ -45,7 +45,8 @@ import org.joml.Vector3f;
  * Modo construir: mostra a schematic só pro próprio jogador e compara com o mundo.
  *  - falta colocar:
  *      Java    -> bloco fantasma (BlockDisplay visível só pra ele, sem colisão, com modelo e cor certos);
- *      Bedrock -> pontinho azul (o Bedrock não tem entidade de exibição), com limites bem menores;
+ *      Bedrock -> com Geyser: bloco caindo pequeno, parado, só no cliente dele (ver GeyserGhosts);
+ *                 sem Geyser (ou desligado na config): pontinho azul, com limites bem menores;
  *  - bloco errado  -> pontinho vermelho;
  *  - virado errado -> pontinho laranja;
  *  - certo         -> nada.
@@ -69,7 +70,11 @@ public final class BuildManager {
         BlockData[] palette;
         boolean announcedComplete;
         final Map<Long, BlockDisplay> ghosts = new HashMap<>();
+        /** Fantasmas do Bedrock (entidades que só existem no cliente). id -1 = bloco que o Bedrock não tem. */
+        final Map<Long, BedrockGhost> bedrockGhosts = new HashMap<>();
     }
+
+    private record BedrockGhost(long id, BlockData data) {}
 
     private record Mark(int x, int y, int z, Status status, BlockData target, double dist) {}
 
@@ -79,12 +84,15 @@ public final class BuildManager {
     private static final int TASK_PERIOD = 5;
     /** Quantos blocos fantasmas podem nascer por atualização (o resto vem nas próximas). */
     private static final int GHOST_SPAWNS_PER_UPDATE = 300;
+    private static final int BEDROCK_SPAWNS_PER_UPDATE = 100;
 
     private final PluginmaticaPlugin plugin;
     private final NamespacedKey layerToolKey;
     private final Map<UUID, View> views = new HashMap<>();
     private BukkitTask task;
     private long ticks;
+    /** null = ainda não testou se o Geyser está aí. */
+    private Boolean geyser;
 
     public BuildManager(PluginmaticaPlugin plugin) {
         this.plugin = plugin;
@@ -151,20 +159,20 @@ public final class BuildManager {
             if (notify) plugin.lang().send(p, "build.not-building");
             return;
         }
-        clearGhosts(v);
+        clearGhosts(p.getUniqueId(), v);
         removeLayerTools(p);
         if (notify) plugin.lang().send(p, "build.stopped");
     }
 
     public void forget(UUID player) {
         View v = views.remove(player);
-        if (v != null) clearGhosts(v);
+        if (v != null) clearGhosts(player, v);
     }
 
     /** Ao desligar o plugin: some com todos os blocos fantasmas. */
     public void shutdown() {
         if (task != null) task.cancel();
-        for (View v : views.values()) clearGhosts(v);
+        for (Map.Entry<UUID, View> e : views.entrySet()) clearGhosts(e.getKey(), e.getValue());
         views.clear();
     }
 
@@ -175,6 +183,22 @@ public final class BuildManager {
             v.announcedComplete = false;
             render(p, v);
         }
+    }
+
+    /**
+     * O cliente do Bedrock apaga as entidades dele ao trocar de mundo, renascer ou se teletransportar longe.
+     * Esquece os fantasmas que acha que mostrou e desenha de novo logo depois.
+     */
+    public void resetBedrockGhosts(Player p) {
+        View v = views.get(p.getUniqueId());
+        if (v == null || v.bedrockGhosts.isEmpty()) return;
+        UUID id = p.getUniqueId();
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            View now = views.get(id);
+            if (now == null) return;
+            clearBedrockGhosts(id, now);
+            now.nextRender = 0;
+        }, 10L);
     }
 
     // ------------------------------------------------------------ camadas
@@ -276,7 +300,7 @@ public final class BuildManager {
 
         World world = p.getWorld();
         if (!world.getUID().equals(v.worldId)) {
-            clearGhosts(v);
+            clearGhosts(p.getUniqueId(), v);
             return;
         }
 
@@ -331,7 +355,8 @@ public final class BuildManager {
         missingMarks.sort(nearest);
         wrongMarks.sort(nearest);
 
-        if (bedrock && !cfg.bedrockGhosts()) {
+        boolean bedrockGhosts = bedrock && cfg.bedrockGhosts() && geyserReady();
+        if (bedrock && !bedrockGhosts) {
             int budget = cfg.bedrockMaxParticles();
             for (Mark m : wrongMarks) {
                 if (budget-- <= 0) break;
@@ -343,9 +368,10 @@ public final class BuildManager {
                 p.spawnParticle(Particle.DUST, m.x + 0.5, m.y + 0.5, m.z + 0.5, 1, 0, 0, 0, 0, BLUE);
             }
         } else {
-            // Java sempre; Bedrock só se a opção de teste estiver ligada (precisa de extensão no Geyser).
             int max = bedrock ? cfg.bedrockMaxGhosts() : cfg.ghostMax();
-            syncGhosts(p, v, world, missingMarks.size() > max ? missingMarks.subList(0, max) : missingMarks);
+            List<Mark> wanted = missingMarks.size() > max ? missingMarks.subList(0, max) : missingMarks;
+            if (bedrock) syncBedrockGhosts(p, v, wanted);
+            else syncGhosts(p, v, world, wanted);
             int budget = bedrock ? cfg.bedrockMaxParticles() : cfg.buildMaxParticles();
             for (Mark m : wrongMarks) {
                 if (budget-- <= 0) break;
@@ -409,9 +435,89 @@ public final class BuildManager {
         return d;
     }
 
-    private static void clearGhosts(View v) {
+    private void clearGhosts(UUID player, View v) {
         for (BlockDisplay d : v.ghosts.values()) d.remove();
         v.ghosts.clear();
+        clearBedrockGhosts(player, v);
+    }
+
+    // ------------------------------------------------------------ blocos fantasmas (Bedrock, via Geyser)
+
+    /** Testa uma vez se dá pra usar o Geyser pros fantasmas do Bedrock. */
+    private boolean geyserReady() {
+        if (geyser == null) {
+            geyser = false;
+            if (Bukkit.getPluginManager().getPlugin("Geyser-Spigot") != null) {
+                try {
+                    GeyserGhosts.check();
+                    geyser = true;
+                    plugin.getLogger().info("Geyser encontrado: jogadores do Bedrock veem blocos fantasmas no modo construir.");
+                } catch (Throwable t) {
+                    plugin.getLogger().warning("Geyser encontrado, mas essa versão não é compatível com os blocos fantasmas ("
+                            + t + "). Bedrock usa pontinhos.");
+                }
+            }
+        }
+        return geyser;
+    }
+
+    /** Uma versão do Geyser que mudou algo por dentro: desliga e volta pros pontinhos, sem quebrar nada. */
+    private void geyserFailed(Throwable t) {
+        if (Boolean.TRUE.equals(geyser)) {
+            plugin.getLogger().warning("Erro ao mostrar blocos fantasmas pelo Geyser (" + t + "). Bedrock volta a usar pontinhos.");
+        }
+        geyser = false;
+        for (View v : views.values()) v.bedrockGhosts.clear();
+    }
+
+    private void syncBedrockGhosts(Player p, View v, List<Mark> wanted) {
+        UUID id = p.getUniqueId();
+        float scale = plugin.cfg().bedrockGhostScale();
+        Set<Long> keep = new HashSet<>(wanted.size() * 2);
+        List<Long> remove = new ArrayList<>();
+        int spawns = 0;
+        try {
+            for (Mark m : wanted) {
+                long key = BlockKey.of(m.x, m.y, m.z);
+                BedrockGhost g = v.bedrockGhosts.get(key);
+                if (g != null && g.data().equals(m.target)) {
+                    keep.add(key);
+                    continue;
+                }
+                if (spawns >= BEDROCK_SPAWNS_PER_UPDATE) continue; // o resto aparece nas próximas atualizações
+                if (g != null && g.id() >= 0) remove.add(g.id());
+                long eid = GeyserGhosts.spawn(id, m.x, m.y, m.z, m.target, scale);
+                v.bedrockGhosts.put(key, new BedrockGhost(eid, m.target));
+                keep.add(key);
+                spawns++;
+            }
+            Iterator<Map.Entry<Long, BedrockGhost>> it = v.bedrockGhosts.entrySet().iterator();
+            while (it.hasNext()) {
+                Map.Entry<Long, BedrockGhost> e = it.next();
+                if (!keep.contains(e.getKey())) {
+                    if (e.getValue().id() >= 0) remove.add(e.getValue().id());
+                    it.remove();
+                }
+            }
+            GeyserGhosts.remove(id, remove);
+        } catch (Throwable t) {
+            geyserFailed(t);
+        }
+    }
+
+    private void clearBedrockGhosts(UUID player, View v) {
+        if (v.bedrockGhosts.isEmpty()) return;
+        List<Long> ids = new ArrayList<>();
+        for (BedrockGhost g : v.bedrockGhosts.values()) {
+            if (g.id() >= 0) ids.add(g.id());
+        }
+        v.bedrockGhosts.clear();
+        if (!Boolean.TRUE.equals(geyser)) return;
+        try {
+            GeyserGhosts.remove(player, ids);
+        } catch (Throwable t) {
+            geyserFailed(t);
+        }
     }
 
     // ------------------------------------------------------------ action bar
@@ -506,13 +612,19 @@ public final class BuildManager {
 
     // ------------------------------------------------------------ Bedrock
 
-    /** Jogador do Bedrock (via Floodgate) não vê entidades de exibição; usa pontinhos coloridos. */
+    /** Jogador do Bedrock (pelo Floodgate, ou pelo Geyser se não tiver Floodgate). */
     public static boolean isBedrock(Player p) {
         try {
             Class<?> api = Class.forName("org.geysermc.floodgate.api.FloodgateApi");
             Object instance = api.getMethod("getInstance").invoke(null);
             return (boolean) api.getMethod("isFloodgatePlayer", UUID.class).invoke(instance, p.getUniqueId());
         } catch (ReflectiveOperationException | LinkageError e) {
+            // sem Floodgate: tenta o Geyser
+        }
+        if (Bukkit.getPluginManager().getPlugin("Geyser-Spigot") == null) return false;
+        try {
+            return GeyserGhosts.isBedrock(p.getUniqueId());
+        } catch (Throwable t) {
             return false;
         }
     }

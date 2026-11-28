@@ -3,15 +3,27 @@ plugins {
 }
 
 group = "io.github.pdrgl777"
-version = "0.3.3"
+version = "0.4.0"
 
 repositories {
     mavenCentral()
     maven("https://repo.papermc.io/repository/maven-public/")
+    maven("https://repo.opencollab.dev/main/")
 }
 
 dependencies {
     compileOnly("io.papermc.paper:paper-api:26.3.build.263-stable")
+
+    // Só pra compilar a ponte dos fantasmas do Bedrock (GeyserGhosts). Em tempo de execução as classes
+    // vêm do plugin Geyser-Spigot; sem ele o plugin funciona normal, só usa pontinhos no Bedrock.
+    compileOnly("org.geysermc.geyser:core:2.12.1-SNAPSHOT") { isTransitive = false }
+    compileOnly("org.geysermc.geyser:api:2.12.1-SNAPSHOT") { isTransitive = false }
+    compileOnly("org.geysermc.api:base-api:1.0.3") { isTransitive = false }
+    compileOnly("org.geysermc.cumulus:cumulus:1.1.2") { isTransitive = false }
+    compileOnly("org.geysermc.event:events:1.1-SNAPSHOT") { isTransitive = false }
+    compileOnly("org.cloudburstmc.protocol:bedrock-codec:3.0.0.Beta15-SNAPSHOT") { isTransitive = false }
+    compileOnly("org.cloudburstmc.protocol:common:3.0.0.Beta15-SNAPSHOT") { isTransitive = false }
+    compileOnly("org.cloudburstmc.math:api:2.0") { isTransitive = false }
 
     testImplementation("io.papermc.paper:paper-api:26.3.build.263-stable")
     testImplementation(platform("org.junit:junit-bom:5.13.4"))

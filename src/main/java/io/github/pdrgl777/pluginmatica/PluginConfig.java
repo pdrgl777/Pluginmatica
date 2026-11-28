@@ -28,6 +28,7 @@ public record PluginConfig(
         int bedrockMaxParticles,
         boolean bedrockGhosts,
         int bedrockMaxGhosts,
+        float bedrockGhostScale,
         Set<Material> blacklist) {
 
     public static PluginConfig from(FileConfiguration c, Logger log) {
@@ -60,8 +61,9 @@ public record PluginConfig(
                 Math.max(4, c.getInt("build.bedrock.radius", 12)),
                 roundTo5(c.getInt("build.bedrock.refresh-ticks", 20)),
                 Math.max(10, c.getInt("build.bedrock.max-particles", 150)),
-                c.getBoolean("build.bedrock.ghost-blocks", false),
+                c.getBoolean("build.bedrock.falling-block-ghosts", true),
                 Math.max(10, c.getInt("build.bedrock.max-ghost-blocks", 200)),
+                (float) Math.max(0.1, Math.min(1.0, c.getDouble("build.bedrock.ghost-scale", 0.5))),
                 blacklist);
     }
 

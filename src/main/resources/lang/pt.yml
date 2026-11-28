@@ -119,7 +119,7 @@ info:
 
 build:
   look: 'Olhe pra um bloco (até <range> blocos) ou cole antes com <yellow>/sch colocar</yellow> pra marcar o lugar.'
-  started: 'Construindo <yellow><name></yellow> no modo <yellow><mode></yellow> a partir de <x> <y> <z>. <gray>Bloco fantasma (Java) ou ponto azul (Bedrock) = falta colocar, <red>vermelho</red> = bloco errado, <gold>laranja</gold> = virado errado. <yellow>/sch construir parar</yellow> pra sair.</gray>'
+  started: 'Construindo <yellow><name></yellow> no modo <yellow><mode></yellow> a partir de <x> <y> <z>. <gray>Bloco fantasma pequeno (ou ponto azul) = falta colocar, <red>vermelho</red> = bloco errado, <gold>laranja</gold> = virado errado. <yellow>/sch construir parar</yellow> pra sair.</gray>'
   mode-full: 'completo'
   mode-layer: 'camada'
   anchor-moved: 'Partículas movidas pra <x> <y> <z>.'

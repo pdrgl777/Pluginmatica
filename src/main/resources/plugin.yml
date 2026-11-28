@@ -3,7 +3,7 @@ version: '${version}'
 main: io.github.pdrgl777.pluginmatica.PluginmaticaPlugin
 api-version: '26.3'
 description: Temporary, protected schematics with undo, crash recovery and particle build mode / Schematics temporárias e protegidas, com desfazer, recuperação após crash e modo construir com partículas.
-softdepend: [floodgate]
+softdepend: [floodgate, Geyser-Spigot]
 
 commands:
   sch:

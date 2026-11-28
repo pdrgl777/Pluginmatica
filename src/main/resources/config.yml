@@ -47,14 +47,17 @@ build:
     ghost-glow: true
     ghost-glow-color: '#4FC3FF'
   bedrock:
-    # O Bedrock não mostra blocos fantasmas, então usa pontinhos, e aguenta bem menos partículas.
+    # Até que distância e de quanto em quanto tempo atualiza pro Bedrock (ele aguenta menos que o Java).
     radius: 12
     refresh-ticks: 20
+    # Máximo de pontinhos por atualização (bloco errado, ou tudo se não tiver Geyser).
     max-particles: 150
-    # TESTE: mostrar blocos fantasmas no Bedrock em vez de pontinhos. O Bedrock não tem entidade de
-    # exibição; só funciona se alguma extensão do Geyser traduzir block_display (ex.: GeyserDisplayEntity,
-    # que hoje documenta só item_display). Se ligar e não aparecer nada, desligue de novo.
-    ghost-blocks: false
+    # Com o Geyser-Spigot no servidor, o que falta aparece como um bloco caindo pequeno e parado,
+    # que só existe no celular/console daquele jogador (sem colisão, ninguém mais vê).
+    # Se der problema, desligue (false) e volta a usar pontinhos azuis.
+    falling-block-ghosts: true
+    # Tamanho do bloco fantasma no Bedrock (1.0 = bloco inteiro).
+    ghost-scale: 0.5
     max-ghost-blocks: 200
 
 # Blocos que NUNCA são colocados (viram espaço vazio na schematic).

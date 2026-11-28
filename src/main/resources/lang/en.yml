@@ -119,7 +119,7 @@ info:
 
 build:
   look: 'Look at a block (up to <range> blocks) or place it first with <yellow>/sch place</yellow> to mark the spot.'
-  started: 'Building <yellow><name></yellow> in <yellow><mode></yellow> mode from <x> <y> <z>. <gray>Ghost block (Java) or blue dot (Bedrock) = missing, <red>red</red> = wrong block, <gold>orange</gold> = wrong rotation. <yellow>/sch build off</yellow> to stop.</gray>'
+  started: 'Building <yellow><name></yellow> in <yellow><mode></yellow> mode from <x> <y> <z>. <gray>Small ghost block (or blue dot) = missing, <red>red</red> = wrong block, <gold>orange</gold> = wrong rotation. <yellow>/sch build off</yellow> to stop.</gray>'
   mode-full: 'full'
   mode-layer: 'layer'
   anchor-moved: 'Particles moved to <x> <y> <z>.'
