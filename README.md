@@ -29,7 +29,7 @@ Mostra a schematic **só pra você**, sem colocar nenhum bloco, comparando com o
 
 | Visual | Significado |
 |---|---|
-| Bloco fantasma pela metade com contorno azul *(Java: só seu, sem colisão)* / pontinho azul *(Bedrock)* | Falta colocar |
+| Bloco fantasma pela metade, só seu e sem colisão *(Java: com contorno azul; Bedrock: cubinho com a textura, puxado pro azul)* | Falta colocar |
 | Contorno vermelho, visto através do bloco *(Java)* / pontinho vermelho na frente do bloco *(Bedrock)* | Bloco errado |
 | O mesmo, em laranja | Bloco certo, virado errado |
 | Nada | Certo |
@@ -38,7 +38,7 @@ A **action bar** mostra o nome do bloco que você está mirando (traduzido pelo 
 
 - `/sch construir` (ou `build`): se a prévia estiver colada, ela é removida e o modo construir começa no mesmo lugar; senão, começa onde você colou por último ou no bloco que está olhando.
 - No Bedrock o modo construir começa **por camada** (mais leve); `/sch construir completo` mostra tudo, com aviso de que pode lagar. O raio, a quantidade e a frequência dos pontinhos também são menores (`build.bedrock` na config).
-- `build.bedrock.falling-block-ghosts: true` (experimental, desligado) tenta mostrar o que falta no Bedrock como "bloco caindo" parado, via Geyser. No teste o Bedrock desenhou os blocos gigantes e deformados.
+- **Blocos fantasmas no Bedrock:** coloque `Pluginmatica-Geyser-<versão>.jar` em `plugins/Geyser-Spigot/extensions/` e reinicie. A extensão manda pros jogadores do Bedrock um pacote de textura pequeno (uns 12 KB, baixado uma vez) que desenha o que falta como um cubinho com as texturas do bloco. O pacote não tem imagens: usa as texturas que o próprio Bedrock já tem. Blocos que não são cubo (escada, cerca, tocha...) aparecem como cubinho com a textura deles. Sem a extensão, ou com `build.bedrock.textured-ghosts: false`, o Bedrock usa pontinhos azuis.
 - `completo` / `full` (padrão): a schematic toda, escondendo blocos que ficam por dentro.
 - `camada` / `layer`: uma camada por vez. O item **Trocar Camada** sobe (clique direito) e desce (clique esquerdo ou agachado). Se o inventário estiver cheio, use `/sch camada subir|descer|<número>`.
 - No modo construir, clicar com o item **Colocar Schematic** move as partículas pra outro lugar.
@@ -89,7 +89,9 @@ Requer **Java 25**.
 ./gradlew build
 ```
 
-O jar fica em `build/libs/Pluginmatica-<versão>.jar`.
+O plugin fica em `build/libs/Pluginmatica-<versão>.jar` e a extensão do Geyser em `geyser-extension/build/libs/Pluginmatica-Geyser-<versão>.jar`.
+
+O pacote de textura do Bedrock (`geyser-extension/src/main/pack`) e a tabela `src/main/resources/bedrock_ghosts.txt` são gerados por `python tools/gen_bedrock_ghosts.py`, a partir dos arquivos de referência públicos da Mojang ([bedrock-samples](https://github.com/Mojang/bedrock-samples)).
 
 ## Ainda não feito
 

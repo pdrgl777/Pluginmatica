@@ -1,0 +1,7 @@
+name: Pluginmatica
+id: pluginmatica
+main: io.github.pdrgl777.pluginmatica.geyser.PluginmaticaGeyser
+api: 2.12.0
+version: "${version}"
+authors:
+  - pdrgl777

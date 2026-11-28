@@ -1,0 +1,29 @@
+{
+ "format_version": 2,
+ "header": {
+  "name": "Pluginmatica",
+  "description": "Blocos fantasmas do modo construir",
+  "uuid": "c461bcc6-4085-4e92-9a2c-a1bc522df52d",
+  "version": [
+   1,
+   0,
+   0
+  ],
+  "min_engine_version": [
+   1,
+   21,
+   0
+  ]
+ },
+ "modules": [
+  {
+   "type": "resources",
+   "uuid": "5eb2bf96-1b78-4574-a3f7-dcd871b2212a",
+   "version": [
+    1,
+    0,
+    0
+   ]
+  }
+ ]
+}

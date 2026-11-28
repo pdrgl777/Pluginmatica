@@ -61,7 +61,7 @@ public record PluginConfig(
                 Math.max(4, c.getInt("build.bedrock.radius", 12)),
                 roundTo5(c.getInt("build.bedrock.refresh-ticks", 20)),
                 Math.max(10, c.getInt("build.bedrock.max-particles", 150)),
-                c.getBoolean("build.bedrock.falling-block-ghosts", false),
+                c.getBoolean("build.bedrock.textured-ghosts", true),
                 Math.max(10, c.getInt("build.bedrock.max-ghost-blocks", 200)),
                 (float) Math.max(0.1, Math.min(1.0, c.getDouble("build.bedrock.ghost-scale", 0.5))),
                 blacklist);

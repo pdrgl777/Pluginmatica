@@ -3,7 +3,7 @@ plugins {
 }
 
 group = "io.github.pdrgl777"
-version = "0.4.1"
+version = "0.5.0"
 
 repositories {
     mavenCentral()
@@ -24,6 +24,7 @@ dependencies {
     compileOnly("org.cloudburstmc.protocol:bedrock-codec:3.0.0.Beta15-SNAPSHOT") { isTransitive = false }
     compileOnly("org.cloudburstmc.protocol:common:3.0.0.Beta15-SNAPSHOT") { isTransitive = false }
     compileOnly("org.cloudburstmc.math:api:2.0") { isTransitive = false }
+    compileOnly("org.cloudburstmc:nbt:3.1.0.Final") { isTransitive = false }
 
     testImplementation("io.papermc.paper:paper-api:26.3.build.263-stable")
     testImplementation(platform("org.junit:junit-bom:5.13.4"))

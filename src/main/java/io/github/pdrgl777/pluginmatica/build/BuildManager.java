@@ -45,8 +45,8 @@ import org.joml.Vector3f;
  * Modo construir: mostra a schematic só pro próprio jogador e compara com o mundo.
  *  - falta colocar:
  *      Java    -> bloco fantasma (BlockDisplay visível só pra ele, sem colisão, com modelo e cor certos);
- *      Bedrock -> com Geyser: bloco caindo pequeno, parado, só no cliente dele (ver GeyserGhosts);
- *                 sem Geyser (ou desligado na config): pontinho azul, com limites bem menores;
+ *      Bedrock -> com a extensão do Pluginmatica no Geyser: cubinho com as texturas do bloco, só no
+ *                 cliente dele (ver GeyserGhosts); sem ela: pontinho azul, com limites bem menores;
  *  - bloco errado  -> Java: fantasma com contorno vermelho (o contorno aparece através do bloco errado);
  *                     Bedrock: pontinho vermelho na face virada pro jogador (fora do bloco);
  *  - virado errado -> o mesmo, em laranja;
@@ -71,7 +71,7 @@ public final class BuildManager {
         BlockData[] palette;
         boolean announcedComplete;
         final Map<Long, Ghost> ghosts = new HashMap<>();
-        /** Fantasmas do Bedrock (entidades que só existem no cliente). id -1 = bloco que o Bedrock não tem. */
+        /** Fantasmas do Bedrock (entidades que só existem no cliente). id negativo = sem entidade (ver GeyserGhosts). */
         final Map<Long, BedrockGhost> bedrockGhosts = new HashMap<>();
     }
 
@@ -370,7 +370,15 @@ public final class BuildManager {
             }
             if (bedrockGhosts) {
                 int max = cfg.bedrockMaxGhosts();
-                syncBedrockGhosts(p, v, missingMarks.size() > max ? missingMarks.subList(0, max) : missingMarks);
+                List<Mark> wanted = missingMarks.size() > max ? missingMarks.subList(0, max) : missingMarks;
+                syncBedrockGhosts(p, v, wanted);
+                // Bloco sem textura no pacote: pontinho no lugar.
+                for (Mark m : wanted) {
+                    BedrockGhost g = v.bedrockGhosts.get(BlockKey.of(m.x, m.y, m.z));
+                    if (g == null || g.id() != GeyserGhosts.NO_TEXTURE) continue;
+                    if (budget-- <= 0) break;
+                    p.spawnParticle(Particle.DUST, m.x + 0.5, m.y + 0.5, m.z + 0.5, 1, 0, 0, 0, 0, BLUE);
+                }
             } else {
                 for (Mark m : missingMarks) {
                     if (budget-- <= 0) break;
@@ -481,9 +489,13 @@ public final class BuildManager {
             geyser = false;
             if (Bukkit.getPluginManager().getPlugin("Geyser-Spigot") != null) {
                 try {
-                    GeyserGhosts.check();
-                    geyser = true;
-                    plugin.getLogger().info("Geyser encontrado: jogadores do Bedrock veem blocos fantasmas no modo construir.");
+                    geyser = GeyserGhosts.ready();
+                    if (geyser) {
+                        plugin.getLogger().info("Extensão do Pluginmatica encontrada no Geyser: jogadores do Bedrock veem blocos fantasmas com textura.");
+                    } else {
+                        plugin.getLogger().info("Pra ter blocos fantasmas com textura no Bedrock, coloque Pluginmatica-Geyser.jar em "
+                                + "plugins/Geyser-Spigot/extensions. Por enquanto o Bedrock usa pontinhos.");
+                    }
                 } catch (Throwable t) {
                     plugin.getLogger().warning("Geyser encontrado, mas essa versão não é compatível com os blocos fantasmas ("
                             + t + "). Bedrock usa pontinhos.");

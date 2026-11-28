@@ -1,5 +1,6 @@
 .gradle/
 /build/
+/geyser-extension/build/
 /out/
 /run/
 .idea/
