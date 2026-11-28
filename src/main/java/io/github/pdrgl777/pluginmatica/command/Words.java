@@ -19,7 +19,8 @@ final class Words {
         LANGUAGE("language", "idioma", false),
         RELOAD("reload", "recarregar", true),
         DOWNLOAD("download", "baixar", true),
-        ZONE("zone", "zona", true),
+        ZONE("zone", "zona", false),
+        CONFIG("config", "config", true),
         RESTOREALL("restoreall", "restaurartudo", true);
 
         final String en;
@@ -67,6 +68,12 @@ final class Words {
     static final String[] SHOW = {"show", "ver", "mostrar"};
     static final String[] CONFIRM = {"confirm", "confirmar"};
     static final String[] CANCEL = {"cancel", "cancelar"};
+    static final String[] POS1 = {"pos1", "pos1", "p1"};
+    static final String[] POS2 = {"pos2", "pos2", "p2"};
+    static final String[] CREATE = {"create", "criar"};
+    static final String[] RESERVE = {"reserve", "reservar"};
+    static final String[] ALLY = {"ally", "aliado", "aliados", "allies"};
+    static final String[] INFO = {"info", "info"};
 
     private Words() {}
 

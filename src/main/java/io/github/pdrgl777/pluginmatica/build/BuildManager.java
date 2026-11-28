@@ -8,6 +8,7 @@ import io.github.pdrgl777.pluginmatica.paste.Transform;
 import io.github.pdrgl777.pluginmatica.player.PlayerActions;
 import io.github.pdrgl777.pluginmatica.schematic.Schematic;
 import io.github.pdrgl777.pluginmatica.util.BlockKey;
+import io.github.pdrgl777.pluginmatica.zone.ZoneManager;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -137,6 +138,7 @@ public final class BuildManager {
             lang.send(p, "build.look", "range", plugin.cfg().placeHereRange());
             return;
         }
+        if (anchor != null && zoneBlocks(p, s, anchor)) return;
         View v = views.computeIfAbsent(p.getUniqueId(), k -> new View());
         if (anchor != null) setAnchor(v, anchor);
         v.mode = mode;
@@ -154,11 +156,35 @@ public final class BuildManager {
     public void moveAnchor(Player p, Block anchor) {
         View v = views.get(p.getUniqueId());
         if (v == null) return;
+        Schematic s = plugin.registry().get(plugin.actions().selection(p).schematic());
+        if (s != null && zoneBlocks(p, s, anchor)) return;
         setAnchor(v, anchor);
         v.announcedComplete = false;
         plugin.actions().selection(p).setLastAnchor(anchor);
         plugin.lang().send(p, "build.anchor-moved", "x", v.ax, "y", v.ay, "z", v.az);
         render(p, v);
+    }
+
+    /** Zona de outro reino (ou reservada) no caminho? Manda a mensagem e devolve true. */
+    private boolean zoneBlocks(Player p, Schematic s, Block anchor) {
+        if (p.hasPermission("pluginmatica.bypass")) return false;
+        int[] b = plugin.actions().selection(p).transform().bounds(s.width(), s.length());
+        ZoneManager.Zone z = plugin.zones().blocking(p.getUniqueId(), anchor.getWorld().getName(),
+                anchor.getX() + b[0], anchor.getZ() + b[1], anchor.getX() + b[2], anchor.getZ() + b[3],
+                plugin.cfg().reservedBlocksSchematics());
+        if (z == null) return false;
+        if (z.kind() == ZoneManager.Kind.CLAIM) plugin.lang().send(p, "paste.zone-claim", "zone", z.name(), "owner", z.ownerName());
+        else plugin.lang().send(p, "paste.zone", "zone", z.name());
+        return true;
+    }
+
+    /** Depois de /sch config ou /sch recarregar: tira todos os fantasmas, que voltam com as opções novas. */
+    public void reload() {
+        geyser = null;
+        for (Map.Entry<UUID, View> e : views.entrySet()) {
+            clearGhosts(e.getKey(), e.getValue());
+            e.getValue().nextRender = 0;
+        }
     }
 
     private static void setAnchor(View v, Block anchor) {

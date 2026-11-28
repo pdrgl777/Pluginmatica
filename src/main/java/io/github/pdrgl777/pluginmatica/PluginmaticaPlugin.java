@@ -32,6 +32,9 @@ public final class PluginmaticaPlugin extends JavaPlugin {
     @Override
     public void onEnable() {
         saveDefaultConfig();
+        // Opções novas de versões novas entram na config.yml do servidor (pra aparecerem no /sch config).
+        getConfig().options().copyDefaults(true);
+        saveConfig();
         cfg = PluginConfig.from(getConfig(), getLogger());
         lang = new Lang(this);
         lang.load(cfg.language());
@@ -83,6 +86,7 @@ public final class PluginmaticaPlugin extends JavaPlugin {
         cfg = PluginConfig.from(getConfig(), getLogger());
         lang.load(cfg.language());
         zones.load();
+        if (build != null) build.reload();
     }
 
     public PluginConfig cfg() { return cfg; }

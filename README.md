@@ -20,7 +20,7 @@ Plugin para **Paper 26.3** que coloca schematics (`.litematic` e `.schem`) no mu
 - **Nada nasce da schematic pra fora:** vinha de glow berry, vinhas, kelp, bambu, cana, cacto, abóbora/melancia, cogumelos, brotos de ametista, neve em cima etc. não crescem. Senão, ao descarregar, o bloco que cresceu ficaria flutuando.
 - **Sem itens:** blocos com inventário entram vazios; nada dropa. Command blocks, spawners, TNT, portais, água, lava etc. nunca são colocados (`blacklist` na config).
 - **Sem física:** nada cai, escorre ou quebra ao colar ou restaurar, e o terreno embaixo não muda (grama não vira terra, plantação não seca).
-- **Não carrega:** em cima de entidades (animais, jogadores, armor stands, item frames, carrinhos), perto de outros jogadores, por cima de outra schematic, ou dentro de zonas proibidas.
+- **Não carrega:** em cima de entidades (animais, jogadores, armor stands, item frames, carrinhos), perto de outros jogadores, por cima de outra schematic, na zona de outro reino ou numa área reservada.
 - **Download (`/sch baixar`):** só admin; só links http/https terminados em `.schem` ou `.litematic` (senão nem baixa); recusa endereços da rede local; limite de tamanho (`download.max-size-mb`); confere se o arquivo é uma schematic válida antes de pôr na pasta.
 - **Log:** toda colagem e remoção vai para `plugins/Pluginmatica/log.txt`.
 
@@ -45,6 +45,29 @@ A **action bar** mostra o nome do bloco que você está mirando (traduzido pelo 
 - `camada` / `layer`: uma camada por vez. O item **Trocar Camada** sobe (clique direito) e desce (clique esquerdo ou agachado). Se o inventário estiver cheio, use `/sch camada subir|descer|<número>`.
 - No modo construir, clicar com o item **Carregar Schematic** move os fantasmas pra outro lugar.
 - `/sch construir parar` (ou o mesmo comando de novo) desliga; `/sch construir continuar` volta pra mesma schematic, lugar, modo e camada.
+
+## Zonas
+
+Do fundo do mundo até o céu. Servem só pra schematics: quebrar e colocar bloco continua normal.
+
+- **Zona de reino:** o jogador marca dois cantos (`/sch zona pos1` e `/sch zona pos2`, onde está pisando), cria com `/sch zona criar <nome>`, vê a borda em verde e confirma. Dentro dela, **só o dono e os aliados** carregam schematic ou usam o modo construir. Aliados: `/sch zona aliado adicionar|remover <jogador>` (vale pra todas as zonas do dono).
+- **Área reservada** (admin, ex.: spawn): `/sch zona reservar <nome>` com pos1/pos2, ou `/sch zona adicionar <nome> <raio>` em círculo. Ninguém cria zona encostando nela e, por padrão, ninguém carrega schematic lá.
+- Regras (todas mudáveis com `/sch config`): distância mínima entre zonas `zones.min-gap` (70), lado máximo `zones.max-size` (1000) e mínimo `zones.min-size` (16), zonas por jogador `zones.max-per-player` (1), jogadores podem criar `zones.player-zones` (true), áreas reservadas bloqueiam schematic `zones.reserved-blocks-schematics` (true).
+- Zonas antigas (só centro e raio) viram áreas reservadas redondas.
+
+## Configurar pelo jogo
+
+`/sch config <chave>` mostra o valor e `/sch config <chave> <valor>` muda, salva na `config.yml` e recarrega na hora (o tab mostra as chaves). Listas: `/sch config blacklist add|remove <bloco>`. Exemplos:
+
+```
+/sch config zones.min-gap 70
+/sch config zones.max-size 1000
+/sch config build.java.ghost-scale 0.6
+/sch config build.bedrock.ghost-scale 0.7
+/sch config limits.max-blocks 30000
+```
+
+Os fantasmas do modo construir são recriados na hora com as opções novas.
 
 ## Idiomas
 
@@ -72,14 +95,17 @@ Todos os subcomandos funcionam em português e inglês.
 | `/sch idioma pt\|en` | `/sch language en\|pt` | Muda o idioma |
 | `/sch recarregar` | `/sch reload` | *(admin)* Recarrega config, idiomas, zonas e schematics |
 | `/sch baixar <link> [nome]` | `/sch download <link> [name]` | *(admin)* Baixa uma `.schem`/`.litematic` da internet |
-| `/sch zona adicionar <nome> <raio>` | `/sch zone add <name> <radius>` | *(admin)* Mostra a borda da zona em volta de você; depois `confirmar` ou `cancelar` |
-| `/sch zona ver [nome]` | `/sch zone show [name]` | *(admin)* Mostra a borda de uma zona (ou de todas) |
-| `/sch zona remover <nome>` / `listar` | `/sch zone remove <name>` / `list` | *(admin)* Gerencia as zonas |
+| `/sch zona pos1` / `pos2` | `/sch zone pos1` / `pos2` | Marca os cantos da zona |
+| `/sch zona criar <nome>` | `/sch zone create <name>` | Zona do seu reino entre os cantos (mostra a borda; depois `confirmar` ou `cancelar`) |
+| `/sch zona aliado adicionar\|remover <jogador>` | `/sch zone ally add\|remove <player>` | Aliados da sua zona |
+| `/sch zona info` / `ver [nome]` / `listar` | `/sch zone info` / `show [name]` / `list` | De quem é a zona; mostra bordas; lista |
+| `/sch zona remover <nome>` | `/sch zone remove <name>` | Remove a sua zona (admin: qualquer uma) |
+| `/sch zona reservar <nome>` | `/sch zone reserve <name>` | *(admin)* Área reservada entre os cantos (spawn...) |
+| `/sch zona adicionar <nome> <raio>` | `/sch zone add <name> <radius>` | *(admin)* Área reservada redonda em volta de você |
+| `/sch config <chave> [valor]` | `/sch config <key> [value]` | *(admin)* Vê ou muda qualquer opção da config |
 | `/sch restaurartudo` | `/sch restoreall` | *(admin)* Tira todas as schematics carregadas |
 
 Os nomes antigos (`colocar`/`place`, `desfazer`/`undo`) ainda funcionam.
-
-As zonas precisam ficar a pelo menos `zones.min-gap` blocos (padrão 10) de distância entre as bordas.
 
 Aliases: `/pluginmatica`, `/pm`.
 
@@ -88,7 +114,8 @@ Aliases: `/pluginmatica`, `/pm`.
 | Permissão | Padrão | |
 |---|---|---|
 | `pluginmatica.use` | todos | Usar as schematics e o modo construir |
-| `pluginmatica.admin` | op | Recarregar, baixar, zonas, restaurar tudo |
+| `pluginmatica.zone` | todos | Criar zona de reino e adicionar aliados |
+| `pluginmatica.admin` | op | Recarregar, config, baixar, áreas reservadas, remover qualquer zona, restaurar tudo |
 | `pluginmatica.bypass` | ninguém | Ignora cooldown, limite global e zonas. OP **não** ganha automaticamente; dê com um plugin de permissões se precisar |
 
 ## Compilar
@@ -106,4 +133,4 @@ O pacote de textura do Bedrock (`geyser-extension/src/main/pack`) e a tabela `sr
 ## Ainda não feito
 
 - Menu nativo para Bedrock (Floodgate forms).
-- Integração com plugin de proteção/territórios.
+- Integração com plugin de proteção/territórios (as zonas daqui só controlam schematics).

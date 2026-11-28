@@ -15,8 +15,11 @@ permissions:
   pluginmatica.use:
     description: Use schematics (list, select, load, rotate, mirror, unload, build, materials, info) / Usar as schematics
     default: true
+  pluginmatica.zone:
+    description: Create a kingdom zone and add allies / Criar zona de reino e adicionar aliados
+    default: true
   pluginmatica.admin:
-    description: Reload, download, forbidden zones and restoreall / Recarregar, baixar, zonas proibidas e restaurar tudo
+    description: Reload, config, download, reserved zones, any zone and restoreall / Recarregar, config, baixar, áreas reservadas, qualquer zona e restaurar tudo
     default: op
   pluginmatica.bypass:
     description: Ignores cooldown, global limit and forbidden zones (not given to OPs automatically) / Ignora cooldown, limite global e zonas proibidas (OP não ganha automaticamente)

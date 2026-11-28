@@ -130,9 +130,12 @@ public final class SessionManager {
             return PasteResult.fail("paste.height");
         }
         if (!bypass) {
-            ZoneManager.Zone zone = plugin.zones().intersecting(world.getName(), baseX, baseZ, maxX, maxZ);
+            ZoneManager.Zone zone = plugin.zones().blocking(ownerId, world.getName(), baseX, baseZ, maxX, maxZ,
+                    cfg.reservedBlocksSchematics());
             if (zone != null) {
-                return PasteResult.fail("paste.zone", "zone", zone.name());
+                return zone.kind() == ZoneManager.Kind.CLAIM
+                        ? PasteResult.fail("paste.zone-claim", "zone", zone.name(), "owner", zone.ownerName())
+                        : PasteResult.fail("paste.zone", "zone", zone.name());
             }
         }
         double minDist = cfg.minPlayerDistance();

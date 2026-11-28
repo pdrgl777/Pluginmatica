@@ -13,8 +13,8 @@ import org.bukkit.plugin.Plugin;
 import org.bukkit.scheduler.BukkitTask;
 
 /**
- * Criar zona em duas etapas: o admin propõe (a borda aparece em partículas) e depois confirma.
- * Também mostra zonas que já existem.
+ * Criar zona em etapas: marcar os cantos (pos1/pos2), propor (a borda aparece em partículas) e confirmar.
+ * Também mostra a borda de zonas que já existem.
  */
 public final class ZoneEditor {
     public static final int PREVIEW_SECONDS = 30;
@@ -30,9 +30,19 @@ public final class ZoneEditor {
     private final Plugin plugin;
     private final Map<UUID, Pending> pending = new HashMap<>();
     private final Map<UUID, BukkitTask> previews = new HashMap<>();
+    private final Map<UUID, Location> pos1 = new HashMap<>();
+    private final Map<UUID, Location> pos2 = new HashMap<>();
 
     public ZoneEditor(Plugin plugin) {
         this.plugin = plugin;
+    }
+
+    public void setPos(Player p, boolean first, Location l) {
+        (first ? pos1 : pos2).put(p.getUniqueId(), l.getBlock().getLocation());
+    }
+
+    public Location pos(Player p, boolean first) {
+        return (first ? pos1 : pos2).get(p.getUniqueId());
     }
 
     public void propose(Player p, ZoneManager.Zone zone) {
@@ -50,7 +60,6 @@ public final class ZoneEditor {
     /** Verde = zonas mostradas / propostas, vermelho = zonas no caminho. */
     public void show(Player p, Collection<ZoneManager.Zone> green, Collection<ZoneManager.Zone> red) {
         stopPreview(p);
-        UUID id = p.getUniqueId();
         int[] left = {PREVIEW_SECONDS * 2};
         BukkitTask task = plugin.getServer().getScheduler().runTaskTimer(plugin, () -> {
             if (!p.isOnline() || left[0]-- <= 0) {
@@ -58,10 +67,10 @@ public final class ZoneEditor {
                 return;
             }
             int[] budget = {MAX_POINTS};
-            for (ZoneManager.Zone z : red) ring(p, z, RED, budget);
-            for (ZoneManager.Zone z : green) ring(p, z, GREEN, budget);
+            for (ZoneManager.Zone z : red) border(p, z, RED, budget);
+            for (ZoneManager.Zone z : green) border(p, z, GREEN, budget);
         }, 0L, 10L);
-        previews.put(id, task);
+        previews.put(p.getUniqueId(), task);
     }
 
     public void stopPreview(Player p) {
@@ -71,32 +80,42 @@ public final class ZoneEditor {
 
     public void forget(UUID player) {
         pending.remove(player);
+        pos1.remove(player);
+        pos2.remove(player);
         BukkitTask t = previews.remove(player);
         if (t != null) t.cancel();
     }
 
-    /** Borda do cilindro, na altura dos pés e da cabeça de quem está olhando. */
-    private static void ring(Player p, ZoneManager.Zone z, Particle.DustOptions color, int[] budget) {
+    /** Borda da zona, na altura dos pés e da cabeça de quem está olhando. */
+    private static void border(Player p, ZoneManager.Zone z, Particle.DustOptions color, int[] budget) {
         Location l = p.getLocation();
         if (!l.getWorld().getName().equals(z.world())) return;
-        double cx = z.x() + 0.5, cz = z.z() + 0.5;
-        int n = (int) Math.min(4000, Math.max(16, Math.ceil(2 * Math.PI * z.radius())));
-        for (int i = 0; i < n && budget[0] > 0; i++) {
-            double a = 2 * Math.PI * i / n;
-            double x = cx + z.radius() * Math.cos(a);
-            double zz = cz + z.radius() * Math.sin(a);
-            double dx = x - l.getX(), dz = zz - l.getZ();
-            if (dx * dx + dz * dz > VIEW * VIEW) continue;
-            p.spawnParticle(Particle.DUST, x, l.getY() + 0.3, zz, 1, 0, 0, 0, 0, color);
-            p.spawnParticle(Particle.DUST, x, l.getY() + 1.8, zz, 1, 0, 0, 0, 0, color);
-            budget[0] -= 2;
-        }
-        // centro
-        double dx = cx - l.getX(), dz = cz - l.getZ();
-        if (dx * dx + dz * dz <= VIEW * VIEW) {
-            for (double y = 0; y <= 3; y += 0.5) {
-                p.spawnParticle(Particle.DUST, cx, l.getY() + y, cz, 1, 0, 0, 0, 0, color);
+        if (z.isBox()) {
+            // contorno por fora dos blocos da borda
+            double x1 = z.minX(), x2 = z.maxX() + 1, z1 = z.minZ(), z2 = z.maxZ() + 1;
+            for (double x = x1; x <= x2 && budget[0] > 0; x++) {
+                point(p, l, x, z1, color, budget);
+                point(p, l, x, z2, color, budget);
+            }
+            for (double zz = z1 + 1; zz < z2 && budget[0] > 0; zz++) {
+                point(p, l, x1, zz, color, budget);
+                point(p, l, x2, zz, color, budget);
+            }
+        } else {
+            double cx = z.centerX() + 0.5, cz = z.centerZ() + 0.5;
+            int n = (int) Math.min(20000, Math.max(16, Math.ceil(2 * Math.PI * z.radius())));
+            for (int i = 0; i < n && budget[0] > 0; i++) {
+                double a = 2 * Math.PI * i / n;
+                point(p, l, cx + z.radius() * Math.cos(a), cz + z.radius() * Math.sin(a), color, budget);
             }
         }
+    }
+
+    private static void point(Player p, Location l, double x, double z, Particle.DustOptions color, int[] budget) {
+        double dx = x - l.getX(), dz = z - l.getZ();
+        if (dx * dx + dz * dz > VIEW * VIEW || budget[0] <= 0) return;
+        p.spawnParticle(Particle.DUST, x, l.getY() + 0.3, z, 1, 0, 0, 0, 0, color);
+        p.spawnParticle(Particle.DUST, x, l.getY() + 1.8, z, 1, 0, 0, 0, 0, color);
+        budget[0] -= 2;
     }
 }

@@ -60,9 +60,22 @@ build:
     ghost-scale: 0.7
     max-ghost-blocks: 200
 
+# Zonas (do fundo do mundo até o céu). Tudo aqui pode ser mudado no jogo com /sch config <chave> <valor>.
+#  - zona de reino: de um jogador (/sch zona pos1, pos2, criar). Só o dono e os aliados carregam schematic
+#    ou usam o modo construir dentro dela. Quebrar e colocar bloco continua normal.
+#  - área reservada: do admin (/sch zona reservar), ex.: spawn. Ninguém cria zona ali.
 zones:
-  # Distância mínima (em blocos) entre as bordas de duas zonas proibidas.
-  min-gap: 10
+  # Jogadores podem criar zona de reino?
+  player-zones: true
+  # Quantas zonas de reino cada jogador pode ter (admin não tem limite).
+  max-per-player: 1
+  # Tamanho máximo e mínimo de cada lado (x e z) de uma zona de reino, em blocos.
+  max-size: 1000
+  min-size: 16
+  # Distância mínima (em blocos) entre as bordas de duas zonas (de reino ou reservadas).
+  min-gap: 70
+  # Nas áreas reservadas ninguém carrega schematic (quem tem pluginmatica.bypass pode).
+  reserved-blocks-schematics: true
 
 # /sch baixar <link>: tamanho máximo do arquivo baixado, em MB.
 download:

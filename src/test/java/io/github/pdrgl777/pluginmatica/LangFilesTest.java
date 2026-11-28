@@ -19,7 +19,7 @@ import org.junit.jupiter.api.Test;
 /** Garante que pt.yml e en.yml têm as mesmas chaves e que toda chave usada no código existe. */
 class LangFilesTest {
     private static final Pattern KEY = Pattern.compile(
-            "\"((?:prefix|lang|word|cmd|help|reload|restoreall|schem|list|select|tool|place|rotate|mirror|paste|undo|protect|info|build|layer|zone|materials|download)(?:\\.[a-z0-9-]+)+)\"");
+            "\"((?:prefix|lang|word|cmd|help|reload|restoreall|schem|list|select|tool|place|rotate|mirror|paste|undo|protect|info|build|layer|zone|materials|download|config)(?:\\.[a-z0-9-]+)+)\"");
 
     private static YamlConfiguration load(String code) {
         return YamlConfiguration.loadConfiguration(new InputStreamReader(

@@ -8,8 +8,6 @@ import io.github.pdrgl777.pluginmatica.paste.PasteSession;
 import io.github.pdrgl777.pluginmatica.player.Materials;
 import io.github.pdrgl777.pluginmatica.player.PlayerActions;
 import io.github.pdrgl777.pluginmatica.schematic.Schematic;
-import io.github.pdrgl777.pluginmatica.zone.ZoneEditor;
-import io.github.pdrgl777.pluginmatica.zone.ZoneManager;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -31,9 +29,13 @@ import org.bukkit.entity.Player;
 /** /sch — aceita os subcomandos em português e em inglês (ex.: /sch girar = /sch rotate). */
 public final class SchCommand implements TabExecutor {
     private final PluginmaticaPlugin plugin;
+    private final ZoneCommand zoneCommand;
+    private final ConfigCommand configCommand;
 
     public SchCommand(PluginmaticaPlugin plugin) {
         this.plugin = plugin;
+        this.zoneCommand = new ZoneCommand(plugin);
+        this.configCommand = new ConfigCommand(plugin);
     }
 
     @Override
@@ -54,7 +56,7 @@ public final class SchCommand implements TabExecutor {
                     plugin.reloadSettings();
                     plugin.registry().loadAll(n -> lang.send(sender, "reload.done", "count", n));
                 }
-                case ZONE -> zone(sender, args);
+                case CONFIG -> configCommand.run(sender, args);
                 case DOWNLOAD -> {
                     if (args.length < 2) lang.send(sender, "download.usage");
                     else plugin.downloader().download(sender, args[1], args.length >= 3 ? args[2] : null);
@@ -69,6 +71,10 @@ public final class SchCommand implements TabExecutor {
         }
         if (sub == Sub.HELP) {
             help(sender);
+            return true;
+        }
+        if (sub == Sub.ZONE) {
+            zoneCommand.run(sender, args);
             return true;
         }
         if (!(sender instanceof Player p)) {
@@ -311,103 +317,6 @@ public final class SchCommand implements TabExecutor {
         lang.send(p, "lang.set", "language", lang.raw(code, "lang.name"));
     }
 
-    private void zone(CommandSender sender, String[] args) {
-        Lang lang = plugin.lang();
-        ZoneManager zones = plugin.zones();
-        ZoneEditor editor = plugin.zoneEditor();
-        int gap = plugin.cfg().zoneMinGap();
-        if (args.length >= 2 && Words.is(args[1], Words.ADD)) {
-            if (!(sender instanceof Player p) || args.length < 4) {
-                lang.send(sender, "zone.usage-add");
-                return;
-            }
-            int radius;
-            try {
-                radius = Integer.parseInt(args[3]);
-            } catch (NumberFormatException e) {
-                lang.send(sender, "zone.bad-radius");
-                return;
-            }
-            if (radius < 1 || radius > 10_000) {
-                lang.send(sender, "zone.bad-radius");
-                return;
-            }
-            String name = ZoneManager.normalize(args[2]);
-            if (zones.get(name) != null) {
-                lang.send(sender, "zone.exists", "name", name);
-                return;
-            }
-            Location l = p.getLocation();
-            ZoneManager.Zone z = new ZoneManager.Zone(name, l.getWorld().getName(), l.getBlockX(), l.getBlockZ(), radius);
-            List<ZoneManager.Zone> close = zones.tooClose(z, gap);
-            if (!close.isEmpty()) {
-                editor.show(p, List.of(z), close);
-                lang.send(sender, "zone.too-close", "other", close.get(0).name(), "gap", gap);
-                return;
-            }
-            editor.propose(p, z);
-            lang.send(sender, "zone.proposal", "name", name, "radius", radius, "x", z.x(), "z", z.z(),
-                    "seconds", ZoneEditor.PREVIEW_SECONDS);
-            return;
-        }
-        if (args.length >= 2 && Words.is(args[1], Words.CONFIRM)) {
-            if (!(sender instanceof Player p)) return;
-            ZoneManager.Zone z = editor.take(p);
-            if (z == null) {
-                lang.send(sender, "zone.confirm-none");
-                return;
-            }
-            List<ZoneManager.Zone> close = zones.tooClose(z, gap);
-            if (!close.isEmpty() || zones.get(z.name()) != null) {
-                lang.send(sender, close.isEmpty() ? "zone.exists" : "zone.too-close",
-                        "name", z.name(), "other", close.isEmpty() ? z.name() : close.get(0).name(), "gap", gap);
-                return;
-            }
-            zones.add(z);
-            lang.send(sender, "zone.added", "name", z.name(), "radius", z.radius(), "x", z.x(), "z", z.z());
-            return;
-        }
-        if (args.length >= 2 && Words.is(args[1], Words.CANCEL)) {
-            if (sender instanceof Player p) editor.take(p);
-            lang.send(sender, "zone.cancelled");
-            return;
-        }
-        if (args.length >= 2 && Words.is(args[1], Words.SHOW)) {
-            if (!(sender instanceof Player p)) return;
-            List<ZoneManager.Zone> show;
-            if (args.length >= 3) {
-                ZoneManager.Zone z = zones.get(args[2]);
-                if (z == null) {
-                    lang.send(sender, "zone.not-found");
-                    return;
-                }
-                show = List.of(z);
-            } else {
-                show = new ArrayList<>(zones.all());
-            }
-            editor.show(p, show, List.of());
-            lang.send(sender, "zone.showing", "seconds", ZoneEditor.PREVIEW_SECONDS);
-            return;
-        }
-        if (args.length >= 2 && Words.is(args[1], Words.REMOVE)) {
-            if (args.length < 3) {
-                lang.send(sender, "zone.usage-remove");
-                return;
-            }
-            lang.send(sender, zones.remove(args[2]) ? "zone.removed" : "zone.not-found");
-            return;
-        }
-        var all = zones.all();
-        if (all.isEmpty()) {
-            lang.send(sender, "zone.none");
-            return;
-        }
-        lang.send(sender, "zone.header");
-        for (ZoneManager.Zone z : all) {
-            lang.line(sender, "zone.entry", "name", z.name(), "world", z.world(), "x", z.x(), "z", z.z(), "radius", z.radius());
-        }
-    }
-
     // ------------------------------------------------------------ tab
 
     @Override
@@ -433,22 +342,20 @@ public final class SchCommand implements TabExecutor {
                         Words.of(Words.HERE, code), Words.of(Words.OFF, code), Words.of(Words.RESUME, code)), a);
                 case LAYER -> filter(Stream.of(Words.of(Words.UP, code), Words.of(Words.DOWN, code)), a);
                 case LANGUAGE -> filter(Stream.of("pt", "en"), a);
-                case ZONE -> admin ? filter(Stream.of(Words.of(Words.ADD, code), Words.of(Words.CONFIRM, code),
-                        Words.of(Words.CANCEL, code), Words.of(Words.SHOW, code), Words.of(Words.REMOVE, code),
-                        Words.of(Words.LIST, code)), a) : List.of();
+                case ZONE -> zoneCommand.tab(sender, args, code);
+                case CONFIG -> admin ? configCommand.tab(args, code) : List.of();
                 default -> List.of();
             };
         }
         if (args.length == 3 && sub == Sub.BUILD) {
             return filter(Stream.of(Words.of(Words.FULL, code), Words.of(Words.LAYER, code), Words.of(Words.HERE, code)), a);
         }
-        if (args.length == 3 && sub == Sub.ZONE && admin && (Words.is(args[1], Words.REMOVE) || Words.is(args[1], Words.SHOW))) {
-            return filter(plugin.zones().all().stream().map(ZoneManager.Zone::name), a);
-        }
+        if (sub == Sub.ZONE) return zoneCommand.tab(sender, args, code);
+        if (sub == Sub.CONFIG && admin) return configCommand.tab(args, code);
         return List.of();
     }
 
-    private static List<String> filter(Stream<String> options, String prefix) {
+    static List<String> filter(Stream<String> options, String prefix) {
         String p = prefix.toLowerCase(Locale.ROOT);
         return options.filter(o -> o.toLowerCase(Locale.ROOT).startsWith(p)).toList();
     }
